@@ -1,14 +1,15 @@
 #!/bin/sh
 # Baut spam-catcher-telefon_VERSION_all.deb. Braucht nur dpkg-deb.
 set -e
-cd "$(dirname "$0")"; V=0.1.0; N=spam-catcher-telefon; B=$(mktemp -d); trap 'rm -rf "$B"' EXIT; P=$B/$N
+cd "$(dirname "$0")"; V=0.2.0; N=spam-catcher-telefon; B=$(mktemp -d); trap 'rm -rf "$B"' EXIT; P=$B/$N
 (cd src && python3 -B menue.py && python3 -B test_ablauf.py)
 install -d $P/DEBIAN $P/usr/share/$N/ansagen $P/usr/share/doc/$N $P/etc/$N $P/usr/lib/systemd/system
 install -m644 src/start.py src/steuerung.py src/menue.py $P/usr/share/$N/
+install -m755 src/soundkarte $P/usr/share/$N/
 install -m644 src/ansagen/*.wav src/ansagen/dauer.json $P/usr/share/$N/ansagen/
 install -m644 src/spam-catcher.conf $P/etc/$N/; install -m644 src/$N.service $P/usr/lib/systemd/system/
 install -m644 README.md $P/usr/share/doc/$N/README.md; install -m644 LICENSE $P/usr/share/doc/$N/copyright
-printf '%s (%s) stable; urgency=low\n\n  * Erste Veröffentlichung.\n\n -- Wolfram Henkel <53425543+WolfHenk@users.noreply.github.com>  %s\n' $N $V "$(LC_ALL=C date -R)" | gzip -9n > $P/usr/share/doc/$N/changelog.gz
+printf '%s (%s) stable; urgency=low\n\n  * Zeitansage wahlweise aus dem Telefonmuseum Bochum, nur mit bestätigter Flatrate.\n  * Neu: der Fernmeldestörungsdienst.\n  * Deutlichere Warnung zur Rufnummer, Ansage für Verwandte ohne alte E-Mail-Adresse.\n\n -- Wolfram Henkel <53425543+WolfHenk@users.noreply.github.com>  %s\n' $N $V "$(LC_ALL=C date -R)" | gzip -9n > $P/usr/share/doc/$N/changelog.gz
 echo /etc/$N/spam-catcher.conf > $P/DEBIAN/conffiles
 cat > $P/DEBIAN/control <<C
 Package: $N
@@ -16,7 +17,7 @@ Version: $V
 Architecture: all
 Maintainer: Wolfram Henkel <53425543+WolfHenk@users.noreply.github.com>
 Installed-Size: $(du -sk $P/usr | cut -f1)
-Depends: python3 (>= 3.11), baresip-core (>= 1.0.0), sox, libsox-fmt-mp3, tzdata, adduser, systemd
+Depends: python3 (>= 3.11), baresip-core (>= 1.0.0), coreutils, kmod, sox, libsox-fmt-mp3, tzdata, adduser, systemd
 Section: comm
 Priority: optional
 Homepage: https://github.com/WolfHenk/Spam-Catcher-Telefon

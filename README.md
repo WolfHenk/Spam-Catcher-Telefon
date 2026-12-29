@@ -1,8 +1,8 @@
 # Spam-Catcher-Telefon
 
-**Ein Telefon, das Werbeanrufer beschäftigt, damit du es nicht musst** · Version 0.1.0
+**Ein Telefon, das Werbeanrufer beschäftigt, damit du es nicht musst** · Version 0.2.0
 
-**⬇️ [Paket 0.1.0 direkt herunterladen](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.1.0/releases/spam-catcher-telefon_0.1.0_all.deb)** · [Prüfsumme](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.1.0/releases/spam-catcher-telefon_0.1.0_all.deb.sha256)
+**⬇️ [Paket 0.2.0 direkt herunterladen](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.2.0/releases/spam-catcher-telefon_0.2.0_all.deb)** · [Prüfsumme](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.2.0/releases/spam-catcher-telefon_0.2.0_all.deb.sha256)
 
 Zum fünften Mal hat heute dein Telefon geklingelt, und wieder war es nur irgendjemand, der dir irgendwelchen Scheiß
 verkaufen wollte. Ist dir das auch schon passiert? Genau dafür haben wir das Spam-Catcher-Telefon entwickelt.
@@ -16,21 +16,30 @@ oder einem anderen Rechner mit Debian oder Ubuntu und braucht weder Internetdien
 
 | | |
 |---|---|
-| Version | 0.1.0, erste Veröffentlichung |
+| Version | 0.2.0 |
 | Läuft auf | Debian ab 12, Ubuntu ab 24.04, Raspberry Pi OS ab 12 |
-| Geprüft mit | Debian 13 und 12 auf einem ARM-Rechner (64 Bit), Ubuntu 24.04 auf einem PC, jeweils mit nachgebauter FRITZ!Box. 32-Bit-Raspberry noch ungeprüft |
+| Geprüft mit | Debian 13 und 12 auf einem ARM-Rechner (64 Bit), Ubuntu 24.04 auf einem PC, jeweils mit nachgebauter FRITZ!Box (Ubuntu und Debian 12 mit Version 0.1.0). 32-Bit-Raspberry noch ungeprüft |
 | Braucht | FRITZ!Box mit IP-Telefon-Funktion, etwa 40 MB Platz |
 | Lizenz | [Spam-Catcher-Telefon-Lizenz 1.1](LICENSE), kostenlos, auch gewerblich |
 
-## Bitte zuerst lesen: Die Nummer gehört danach den Spammern
+## WARNUNG: Diese Telefonnummer ist danach hinüber
 
-Unter der Rufnummer, die du dem Spam-Catcher-Telefon gibst, erreicht dich **kein normaler Mensch mehr**. Jeder, der dort
-anruft, landet im Labyrinth. Nimm also eine Nummer, die nur noch Werbeanrufer benutzen, und sag allen anderen rechtzeitig
-deine neue Nummer.
+**Jeder Anruf auf der Nummer, die du dem Spam-Catcher-Telefon gibst, läuft ins Leere.** Es klingelt nirgends, niemand geht
+ran, niemand wird benachrichtigt. Egal, wer anruft: Er landet im Labyrinth.
 
-- **Niemals** eine Nummer nehmen, unter der dich Ärzte, Pflegedienst, Schule oder ein Hausnotruf erreichen müssen.
-- Für Verwandte mit einer uralten Nummer gibt es im Hauptmenü die Taste 4. Sie werden nicht gequält, sondern gebeten, eine
-  E-Mail zu schreiben.
+- Nimm nur eine Nummer, die ausschließlich von Werbeanrufern benutzt wird, und sag allen anderen vorher deine neue Nummer.
+- **Niemals** eine Nummer nehmen, unter der dich Ärzte, Pflegedienst, Schule, Kindergarten oder ein Hausnotruf erreichen
+  müssen. Es gibt zwar einen Menüpunkt für Lehrkräfte, aber auch der führt nur im Kreis.
+- Für Verwandte mit einer uralten Nummer gibt es im Hauptmenü die Taste 4. Sie werden nicht gequält, sondern gebeten, sich auf
+  einem anderen Weg zu melden. Mehr passiert auch da nicht.
+
+## Was du brauchst
+
+Das Spam-Catcher-Telefon wird **nicht auf der FRITZ!Box installiert**, sondern auf einem eigenen kleinen Rechner, der
+ständig läuft: auf einem Raspberry Pi, einem Tinker Board oder einem anderen Rechner mit Debian oder Ubuntu. Ein Raspberry Pi
+ab Modell 3B genügt. Die FRITZ!Box sieht darin einfach ein weiteres Telefon.
+
+Schließ den Rechner am besten mit einem **Netzwerkkabel** an und nicht über WLAN, sonst kann der Ton aussetzen.
 
 ## Installieren
 
@@ -40,7 +49,7 @@ deine neue Nummer.
 3. Das Paket herunterladen (Link oben) und im selben Ordner installieren:
 
    ```
-   sudo apt install ./spam-catcher-telefon_0.1.0_all.deb
+   sudo apt install ./spam-catcher-telefon_0.2.0_all.deb
    ```
 4. Benutzername und Kennwort in die Einstelldatei eintragen:
 
@@ -57,7 +66,8 @@ deine neue Nummer.
    Steht dort „ANGEMELDET an der FRITZ!Box, das Telefon ist bereit“, ist es fertig. Nach einem Stromausfall startet alles
    von selbst wieder.
 
-Empfehlung: In der FRITZ!Box für dieses Telefon alle abgehenden Gespräche sperren. Es braucht keine.
+Empfehlung: In der FRITZ!Box für dieses Telefon alle abgehenden Gespräche sperren. Es braucht keine (sofern die echte
+Zeitansage nicht verwendet wird, siehe unten).
 
 ## Was den Anrufer erwartet
 
@@ -67,7 +77,8 @@ Empfehlung: In der FRITZ!Box für dieses Telefon alle abgehenden Gespräche sper
 - Eine Technikabteilung mit eigener Telegrafie-Station: 50 Buchstaben pro Minute, Bleistift bereithalten
 - Ein Modem, das sehr überzeugend klingt, wenn man noch nie eins gehört hat
 - Wer ungeduldig auf die Tasten hämmert, wird umsorgt: Blutdruck, ein Glas Wasser, ein Spaziergang, ein Wiegenlied
-- Ab der vierten Minute kann die Leitung gestört sein: Amtliche Signal-Rauschabstands-Kontrollmessungen dulden keinen Aufschub
+- Ab der vierten Minute kann die Leitung gestört sein: Amtliche Signal-Rauschabstands-Kontrollmessungen dulden keinen
+  Aufschub, und der Fernmeldestörungsdienst Alsfeld misst auch gern einmal nach
 
 Nach einer Stunde verabschiedet sich das Telefon freundlich. Alle Ansagen stehen in [BAUM.md](src/BAUM.md), Vorsicht, das
 verrät die Pointen.
@@ -82,11 +93,31 @@ Alles steht in `/etc/spam-catcher-telefon/spam-catcher.conf`. Nach jeder Änderu
 | `BENUTZERNAME`, `KENNWORT` | Zugangsdaten des IP-Telefons | leer |
 | `MAX_MINUTEN` | Längste Gesprächsdauer | 60 |
 | `STOERUNGEN_PROZENT` | In so viel Prozent der Gespräche kommt jede Störung vor, höchstens einmal je Gespräch | 50 |
+| `ZEITANSAGE_MUSEUM` | Echte Zeitansage aus dem Museum, siehe unten | nein |
+| `TELEFON_FLATRATE` | Bestätigung, dass eine Flatrate ins Festnetz besteht | nein |
 | `MITSCHNITT` | Gespräche als MP3 speichern | nein |
 | `MITSCHNITT_HINWEIS` | Der Anrufer hört am Anfang, dass aufgezeichnet wird | ja |
 | `MITSCHNITT_ORDNER` | Wohin, auch ein eingebundenes NAS | `/var/lib/spam-catcher-telefon/mitschnitte` |
 
 Die Einstelldatei enthält das Kennwort und ist deshalb nur für root und den Dienst lesbar.
+
+## Echte Zeitansage aus dem Museum
+
+Wer beim Wiegenlied ungeduldig wird, bekommt die Uhrzeit angesagt. Ab Werk macht das die künstliche Stimme. Auf Wunsch kommt
+die historische Zeitansage vom [Telefonmuseum Telekom-Historik e.V.](https://www.telekom-historik.de) in Bochum.
+
+**Achtung, Kosten:** Dafür ruft dein Anschluss selbst eine Festnetznummer in Bochum an, 0234 33881838. Ohne Flatrate ins
+Festnetz können Gebühren anfallen. Deshalb ist die Funktion aus und startet nur, wenn beide Zeilen auf `ja` stehen:
+
+```
+ZEITANSAGE_MUSEUM=ja
+TELEFON_FLATRATE=ja
+```
+
+Mit der zweiten Zeile bestätigst du, dass du eine solche Flatrate hast und alle Gebühren selbst trägst. Abgehende Gespräche
+müssen in der FRITZ!Box dann erlaubt sein. Ein Anruf in Bochum endet spätestens nach zehn Minuten. Kommt keine Verbindung
+zustande oder fehlt das Kernelmodul `snd-aloop`, springt die eigene Stimme ein. Bitte geh sparsam damit um, dahinter steht
+ein Verein und keine Telefongesellschaft.
 
 ## Mitschneiden
 
@@ -94,12 +125,15 @@ Technisch ist das Mitschneiden möglich, **erlaubt ist es ohne Zustimmung des An
 heimliche Aufnahme eines nichtöffentlich gesprochenen Wortes strafbar (§ 201 StGB), und auch das Weitergeben oder
 Veröffentlichen solcher Mitschnitte kann eine Straftat sein. Andere Länder haben eigene Regeln.
 
-Deshalb ist der Mitschnitt ab Werk aus. Wer ihn einschaltet, bekommt eine Ansage dazu: „Dieses Gespräch wird aufgezeichnet.
-Wenn Sie damit nicht einverstanden sind, legen Sie bitte jetzt auf.“ Diese Ansage lässt sich abschalten, die Verantwortung
-dafür trägt allein, wer das tut.
+Deshalb ist der Mitschnitt ab Werk aus. Die Ansage für den Anrufer ist eine eigene Einstellung, `MITSCHNITT_HINWEIS`: „Dieses
+Gespräch wird aufgezeichnet. Wenn Sie damit nicht einverstanden sind, legen Sie bitte jetzt auf.“ Sie steht ab Werk auf `ja`
+und lässt sich abschalten. Die Verantwortung dafür trägt allein, wer das tut.
 
 Der Autor geht davon aus, dass ein überführter Spammer kaum Anzeige erstatten wird. Erlaubt wird die heimliche Aufnahme
 dadurch nicht, und eine Rechtsberatung ist dieser Text auch nicht.
+
+Kleine Schwäche: Mit jedem Tastendruck rutscht die Stimme des Anrufers im Mitschnitt rund eine Viertelsekunde nach hinten. Wer
+viel hämmert, antwortet dort also scheinbar mit Verspätung.
 
 Ein Mitschnitt braucht etwa 15 MB je Stunde. Zum Anhören ohne `sudo` den eigenen Benutzer in die Gruppe aufnehmen und neu
 anmelden: `sudo adduser $USER spam-catcher`. Für ein NAS den Ordner auf dem Rechner einbinden und dem Benutzer
@@ -125,11 +159,22 @@ nächsten Gespräch noch einmal abgelegt.
 Das Menü steht vollständig in `src/menue.py`. Nach Änderungen mit `python3 ansagen.py STIMME.onnx ansagen` neu sprechen
 lassen (braucht `piper-tts` und eine Stimme mit 16 kHz), mit `python3 test_ablauf.py` prüfen und mit `./paket.sh` verpacken.
 
+Programmieren muss man dafür nicht können. Das Ganze ist im Gespräch mit einer KI entstanden und lässt sich genauso erweitern:
+Gib Claude oder ChatGPT den Ordner `src` und beschreib, welche Abteilung deinem Labyrinth noch fehlt.
+
 ## Wer da spricht
 
 - Menüansagen: künstliche Stimme „Kerstin“ von [Piper](https://github.com/rhasspy/piper)
 - Fehlverbindung: künstliche Stimme „Thorsten emotional“ von Piper
-- Kontrollmessung und „Hallo?“: Wolfram Henkel, bei der Messung verstellt
+- Kontrollmessung, Störungsdienst und „Hallo?“: Wolfram Henkel, bei der Messung verstellt
 - Musik: Brahms und Beethoven, von der Software selbst gespielt
 
 FRITZ!Box ist eine Marke von FRITZ! (früher AVM). Dieses Projekt steht in keiner Verbindung zum Hersteller.
+
+---
+
+<sub>Kleingedrucktes: Ich wünsche mir, wohlgemerkt, ich wünsche es mir nur, dass mir Leute, die das Spam-Catcher-Telefon benutzen,
+ihre Labyrinth-Nummer verraten. Dann kann ich auch einmal anrufen und meinen Spaß haben. Das geht über ein
+[Issue](https://github.com/WolfHenk/Spam-Catcher-Telefon/issues), dort kann die Nummer allerdings jeder lesen.</sub>
+
+**Warnhinweis: Dieses System kann Spuren von Sarkasmus enthalten. Verwendung auf eigene Gefahr.**

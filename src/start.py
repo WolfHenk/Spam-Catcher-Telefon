@@ -7,6 +7,7 @@ from steuerung import Betrieb
 log = logging.getLogger("spam-catcher"); HIER = pathlib.Path(__file__).resolve().parent
 DATEI = os.environ.get("SPAM_CATCHER_CONF", "/etc/spam-catcher-telefon/spam-catcher.conf")
 VORGABE = {"FRITZBOX": "fritz.box", "BENUTZERNAME": "", "KENNWORT": "", "MAX_MINUTEN": "60", "STOERUNGEN_PROZENT": "50",
+    "ZEITANSAGE_MUSEUM": "nein", "TELEFON_FLATRATE": "nein",
     "MITSCHNITT": "nein", "MITSCHNITT_HINWEIS": "ja", "MITSCHNITT_ORDNER": "/var/lib/spam-catcher-telefon/mitschnitte"}
 def halt(text): log.error("NICHT GESTARTET: %s", text); sys.exit(78)      # 78: Einstellung falsch, systemd startet dann nicht neu
 def einstellungen(pfad):
@@ -23,12 +24,13 @@ def einstellungen(pfad):
     if not re.fullmatch(r"[\w.:\[\]-]+", e["FRITZBOX"]): halt("FRITZBOX: nur Name oder Adresse, zum Beispiel fritz.box")
     if not re.fullmatch(r"[\w.+*-]+", e["BENUTZERNAME"], re.A): halt("BENUTZERNAME: bitte nur Buchstaben ohne Umlaute, Ziffern und . + * - _")
     if re.search(r'[\s;,<>"]', e["KENNWORT"]): halt('KENNWORT: bitte ohne Leerzeichen und ohne ; , < > "')
-    for k in ("MITSCHNITT", "MITSCHNITT_HINWEIS"):
+    for k in ("MITSCHNITT", "MITSCHNITT_HINWEIS", "ZEITANSAGE_MUSEUM", "TELEFON_FLATRATE"):
         if e[k].lower() not in ("ja", "nein"): halt(f"{k}: bitte ja oder nein")
         e[k] = e[k].lower() == "ja"
     for k, a, b in (("MAX_MINUTEN", 1, 600), ("STOERUNGEN_PROZENT", 0, 100)):
         if not e[k].isdigit() or not a <= int(e[k]) <= b: halt(f"{k}: bitte eine Zahl von {a} bis {b}")
         e[k] = int(e[k])
+    if e["ZEITANSAGE_MUSEUM"] and not e["TELEFON_FLATRATE"]: halt("ZEITANSAGE_MUSEUM=ja ruft bei jedem Wiegenlied in Bochum an. Das geht nur mit Flatrate ins Festnetz, bitte mit TELEFON_FLATRATE=ja bestaetigen")
     return e
 
 class Mitschnitt:
@@ -50,7 +52,9 @@ class Mitschnitt:
             try: self.ziel.mkdir(parents=True, exist_ok=True); teil = self.ziel / (f.name + ".teil"); shutil.copyfile(f, teil); teil.rename(self.ziel / f.name); f.unlink(); log.info("Mitschnitt gespeichert: %s", self.ziel / f.name)
             except OSError as x: return log.error("Mitschnitt: %s nicht beschreibbar (%s). Datei wartet in %s und wird nach dem naechsten Gespraech erneut abgelegt", self.ziel, x.strerror, self.warten)
 
-def telefon_einrichten(o, e, roh, ctrl):
+def telefon_einrichten(o, e, roh, ctrl, museum=None):
+    """museum: None = ohne, False = Haupttelefon mit virtueller Soundkarte, True = zweites Telefon, das nur beim Museum anruft"""
+    haupt = museum is not True
     """Ordner fuer baresip schreiben. Er liegt im Arbeitsspeicher (/run) und ist nur fuer den Dienst lesbar."""
     o.mkdir(mode=0o700, parents=True, exist_ok=True); o.chmod(0o700)
     module = next(iter(glob.glob("/usr/lib/baresip/modules") + glob.glob("/usr/lib/*/baresip/modules")), None) or halt("baresip-Module nicht gefunden, ist baresip-core installiert?")
@@ -58,8 +62,8 @@ def telefon_einrichten(o, e, roh, ctrl):
 poll_method epoll
 call_local_timeout 120
 call_max_calls 1
-audio_player aubridge,ohr
-audio_source aufile,{HIER}/ansagen/stille.wav
+audio_player {'aubridge,ohr' if haupt else 'alsa,hw:SpamCatcher,0,2'}
+audio_source {f'aufile,{HIER}/ansagen/stille.wav' if haupt else 'alsa,hw:SpamCatcher,1,3'}
 audio_alert aubridge,nix
 ausrc_format s16
 auplay_format s16
@@ -73,16 +77,16 @@ module_path {module}
 module g711.so
 module aufile.so
 module aubridge.so
+{'module alsa.so' if museum is not None else '# ohne Soundkarte'}
 {f'module sndfile.so{chr(10)}snd_path {roh}' if roh else '# kein Mitschnitt'}
 module_tmp uuid.so
 module_tmp account.so
-module_app ctrl_tcp.so
+{f'module_app ctrl_tcp.so{chr(10)}ctrl_tcp_listen 127.0.0.1:{ctrl}' if haupt else ''}
 module_app menu.so
-ctrl_tcp_listen 127.0.0.1:{ctrl}
-{os.environ.get('SPAM_CATCHER_EXTRA', '')}
+{os.environ.get('SPAM_CATCHER_EXTRA' if haupt else 'SPAM_CATCHER_EXTRA2', '')}
 """)
     (o / "accounts").touch(mode=0o600); (o / "accounts").chmod(0o600)
-    (o / "accounts").write_text(f"<sip:{e['BENUTZERNAME']}@{e['FRITZBOX']}>;auth_pass={e['KENNWORT']};answermode=auto;regint={os.environ.get('SPAM_CATCHER_REGINT', '300')}\n"); (o / "contacts").write_text("")
+    (o / "accounts").write_text(f"<sip:{e['BENUTZERNAME']}@{e['FRITZBOX']}>;auth_pass={e['KENNWORT']};answermode={'auto' if haupt else 'manual'};regint={300 if haupt else 0}\n"); (o / "contacts").write_text("")
 
 async def main():
     e = einstellungen(DATEI); M.MAX_GESPRAECH = 60 * e["MAX_MINUTEN"]; M.STOERUNGEN = {n: (e["STOERUNGEN_PROZENT"] / 100, *z[1:]) for n, z in M.STOERUNGEN.items()}
@@ -90,14 +94,20 @@ async def main():
     ctrl = int(os.environ.get("SPAM_CATCHER_CTRL", 4444)); mit = Mitschnitt(stand, e["MITSCHNITT_ORDNER"]) if e["MITSCHNITT"] else None; jobs = set()
     if mit and e["MITSCHNITT_HINWEIS"]: M.VORWEG = "mitschnitt"
     log.info("Mitschnitt %s", f"an, Ziel {mit.ziel}, Hinweis {'an' if M.VORWEG else 'AUS'}" if mit else "aus")
-    telefon_einrichten(lauf / "telefon", e, mit and mit.roh, ctrl)
+    karte = os.path.exists("/proc/asound/SpamCatcher"); museum = lauf / "museum" if e["ZEITANSAGE_MUSEUM"] and karte else None
+    if e["ZEITANSAGE_MUSEUM"] and not karte: log.warning("Virtuelle Soundkarte fehlt (Modul snd-aloop), die Zeit wird mit eigener Stimme angesagt")
+    log.info("Zeitansage %s", f"vom Telefonmuseum Bochum, Nummer {M.ZEIT_NUMMER}, Flatrate bestaetigt" if museum else "mit eigener Stimme")
+    if museum: telefon_einrichten(museum, e, None, ctrl, True)
+    M.ZEIT_NUMMER = os.environ.get("SPAM_CATCHER_ZEIT", M.ZEIT_NUMMER)
+    telefon_einrichten(lauf / "telefon", e, mit and mit.roh, ctrl, False if museum else None)
     def danach(*x):
         if mit: j = asyncio.ensure_future(mit.fertig(*x)); jobs.add(j); j.add_done_callback(jobs.discard)
-    b = Betrieb(HIER / "ansagen", lauf, ("127.0.0.1", ctrl), danach)
+    b = Betrieb(HIER / "ansagen", lauf, ("127.0.0.1", ctrl), danach, museum)
     with open(lauf / "telefon" / "protokoll", "w") as aus: tel = await asyncio.create_subprocess_exec("baresip", "-f", str(lauf / "telefon"), cwd=lauf, stdin=asyncio.subprocess.DEVNULL, stdout=aus, stderr=aus)
     schluss = asyncio.Event(); [asyncio.get_running_loop().add_signal_handler(s, schluss.set) for s in (signal.SIGTERM, signal.SIGINT)]
     laeuft = [asyncio.ensure_future(x) for x in (b.laufen(), tel.wait(), schluss.wait())]
     await asyncio.wait(laeuft, return_when=asyncio.FIRST_COMPLETED)
+    if b.zeit: b.museum_aus(); await asyncio.sleep(.5)
     if tel.returncode is None:
         tel.send_signal(signal.SIGINT)                                         # meldet sich bei der FRITZ!Box ab
         try: await asyncio.wait_for(tel.wait(), 5)

@@ -50,6 +50,7 @@ p = P().auf("morse_ja"); p.a.geplant = [(5, "messung")]; p.t = 5; p.a.faellig(5)
 p = P().auf("frau"); [p.druck(k) for k in "3111"]; soll(p.spur, ["dienstleistung", "massage", "massage_kasse", "frau_a"], "Masseure")
 p = P().auf("frau"); [p.druck(k) for k in "321122"]; soll(p.still().spur, ["dienstleistung", "besondere", "besondere_art", "besondere_leder", "besondere_termin", "verzogen", "haupt"], "Callboys")
 p = P().auf("herr"); [p.druck(k) for k in "411"]; p.still(); p.druck("3"); soll(p.still().spur, ["schule", "schule_beschwerde", "schule_einsicht", "schule_note", "schule_zeugnis", "herr"], "Schule")
+p = P().auf("schule"); p.a.geplant = [(5, "stoerungsdienst")]; p.t = 5; p.a.faellig(5); p.druck("9"); soll(p.still().spur, ["stoerungsdienst", "schule"], "Stoerungsdienst")
 # Zufall und Rueckkehr
 p = P(lambda: 0).auf("parkplatz"); p.a.ruhe = 0; soll(p.druck("1").still().still().spur, ["zufall", "beschwerde", "parkplatz"], "Zufall")
 # Hinweis auf den Mitschnitt kommt einmal vor dem Hauptmenue

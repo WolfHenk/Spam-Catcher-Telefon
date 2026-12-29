@@ -23,7 +23,7 @@ Erzeugt von `baum.py` aus `menue.py`, nicht von Hand ändern.
 
 ## verwandt_ernst
 
-> Schön, dass Sie anrufen. Diese Rufnummer verwenden wir nicht mehr. Bitte schreiben Sie uns eine E-Mail, an die mindestens genauso alte E-Mail-Adresse, die Sie von uns haben. Die funktioniert nämlich noch. Das ist ernst gemeint, wir freuen uns auf Ihre Nachricht. Auf Wiederhören.
+> Schön, dass Sie anrufen. Diese Rufnummer verwenden wir nicht mehr. Bitte melden Sie sich auf einem anderen Weg bei uns, zum Beispiel per E-Mail oder mit einer Postkarte. Das ist ernst gemeint, wir freuen uns auf Ihre Nachricht. Auf Wiederhören.
 
 - danach: **auflegen**
 
@@ -537,6 +537,12 @@ Erzeugt von `baum.py` aus `menue.py`, nicht von Hand ändern.
 ## fehlverbindung
 
 > [Knack, Relaisfeder, junger Bankmensch, empört: Herr Schnuppendrall! So geht das aber nicht! Also wir als Bank müssen schon ... Knack.]
+
+- danach: zurück zur vorigen Station
+
+## stoerungsdienst
+
+> [Sonderton, Techniker: Fernmeldestörungsdienst Alsfeld. Einen Moment bitte, wir haben eine Störung bei Ihnen festgestellt, wir müssen einmal Messungen machen. Messtöne, Sonderton: Keine Störung, Ihr Gespräch wird jetzt fortgesetzt.]
 
 - danach: zurück zur vorigen Station
 

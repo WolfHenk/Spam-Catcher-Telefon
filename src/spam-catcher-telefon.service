@@ -12,6 +12,9 @@ RuntimeDirectory=spam-catcher-telefon
 RuntimeDirectoryMode=0700
 StateDirectory=spam-catcher-telefon
 StateDirectoryMode=0750
+# virtuelle Soundkarte, nur fuer die Zeitansage aus dem Museum
+SupplementaryGroups=audio
+ExecStartPre=-+/usr/share/spam-catcher-telefon/soundkarte
 ExecStart=/usr/bin/python3 -u -B /usr/share/spam-catcher-telefon/start.py
 Restart=always
 RestartSec=10
@@ -25,7 +28,6 @@ NoNewPrivileges=yes
 # full statt strict: der Mitschnitt darf in jeden Ordner, fuer den der Benutzer Rechte hat
 ProtectSystem=full
 PrivateTmp=yes
-PrivateDevices=yes
 ProtectKernelTunables=yes
 ProtectControlGroups=yes
 

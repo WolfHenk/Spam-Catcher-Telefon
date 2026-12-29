@@ -82,8 +82,9 @@ def zeitansage(ordner, station, jetzt):
     return d, ziel
 
 class Betrieb:
-    def __init__(self, ordner, lauf, adresse=("127.0.0.1", 4444), danach=None):
-        """danach(anrufer, beginn): wird nach jedem Gespraech aufgerufen."""
+    def __init__(self, ordner, lauf, adresse=("127.0.0.1", 4444), danach=None, museum=None):
+        """danach(anrufer, beginn): wird nach jedem Gespraech aufgerufen. museum: Ordner des zweiten Telefons fuer die echte Zeitansage."""
+        self.museum = museum; self.zeit = self.umschalten = None; self.live = self.aufschaltung = False
         self.ordner, self.lauf, self.adresse, self.danach = pathlib.Path(ordner), pathlib.Path(lauf), adresse, danach
         self.dauer = json.loads((self.ordner / "dauer.json").read_text()); self.wecker = None; self.nr = 0; self.aktiv = None; self.angemeldet = None
         fehlt = [n for n in M.STATIONEN if not (self.ordner / f"{n}.wav").exists()]
@@ -92,8 +93,44 @@ class Betrieb:
     def senden(self, befehl, params=""):
         b = json.dumps({"command": befehl, "params": params, "token": befehl}).encode()
         self.w.write(str(len(b)).encode() + b":" + b + b",")
+    # --- Echte Zeitansage: ein zweites baresip ruft ab dem Wiegenlied beim Museum an, der Ton kommt ueber die virtuelle Soundkarte
+    async def museum_anrufen(self):
+        p = None
+        try:
+            p = await asyncio.create_subprocess_exec("stdbuf", "-o0", "baresip", "-f", str(self.museum), "-e", "/dial " + M.ZEIT_NUMMER, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT); rest = b""
+            async with asyncio.timeout(600):                                   # hoechstens 10 Minuten je Anruf
+                while b := await p.stdout.read(4096):
+                    rest = (rest + b)[-8192:]
+                    if not self.live and b"Call established" in rest: self.live = True; log.info("Zeitansage des Museums ist dran")
+                    if b" terminated (duration" in rest or b"session closed" in rest: break
+        except (TimeoutError, OSError) as f: log.warning("Zeitansage des Museums: %r", f)
+        finally:
+            self.live = False
+            if p and p.returncode is None:
+                p.send_signal(2)
+                try: await asyncio.wait_for(p.wait(), 4)
+                except TimeoutError: p.kill()
+            log.info("Zeitansage des Museums getrennt")
+    def museum_aus(self):
+        if self.umschalten: self.umschalten.cancel()
+        self.umschalten = None; self.aufschaltung = False
+        if self.zeit and not self.zeit.done(): self.zeit.cancel()
+        self.zeit = None
+    def museum_auf(self): self.umschalten = None; self.aufschaltung = True; self.senden("ausrc", "alsa,hw:SpamCatcher,1,2")
     def spielen(self, n):
-        if not M.STATIONEN[n].get("zeit"): self.senden("ausrc", f"aufile,{self.ordner}/{n}.wav"); return self.dauer[n]
+        zeit = M.STATIONEN[n].get("zeit")
+        if n == "wiegenlied" and self.museum and self.zeit is None: self.zeit = asyncio.create_task(self.museum_anrufen())
+        elif not zeit and n != "wiegenlied": self.museum_aus()
+        if zeit and self.live:
+            d = 0
+            if n == "zeitfrage": d = self.dauer[n]; self.senden("ausrc", f"aufile,{self.ordner}/{n}.wav")
+            if self.umschalten: self.umschalten.cancel(); self.umschalten = None
+            if d: self.umschalten = asyncio.get_running_loop().call_later(d, self.museum_auf)
+            elif not self.aufschaltung: self.museum_auf()
+            jetzt = time.time(); ende = jetzt + d + M.STATIONEN[n]["frist"]; ende += -ende % 10 + 1.2      # erst nach dem Zeitton enden
+            log.info("Zeitansage vom Museum"); return ende - jetzt - M.STATIONEN[n]["frist"]
+        self.aufschaltung = False
+        if not zeit: self.senden("ausrc", f"aufile,{self.ordner}/{n}.wav"); return self.dauer[n]
         d, ziel = zeitansage(self.ordner, n, datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Berlin")))
         self.nr = (self.nr + 1) % 4; p = self.lauf / f"zeit{self.nr}.wav"
         with wave.open(str(p), "wb") as w: w.setparams((1, 2, RATE, 0, "NONE", "")); w.writeframes(d.tobytes() + bytes(2 * RATE * 26))
@@ -117,7 +154,7 @@ class Betrieb:
         elif typ == "CALL_DTMF_START" and e.get("param"): self.ablauf.taste(e["param"], t)
         elif typ == "CALL_CLOSED":
             log.info("Gespraech beendet: %d s, %d Tasten, zuletzt %s", t - self.t0, self.ablauf.tasten, self.ablauf.station)
-            self.aktiv = None; self.ablauf.wann = None; self.senden("ausrc", f"aufile,{self.ordner}/stille.wav")
+            self.museum_aus(); self.aktiv = None; self.ablauf.wann = None; self.senden("ausrc", f"aufile,{self.ordner}/stille.wav")
             if self.danach: self.danach(self.anrufer, self.uhr)
         else: return
         self.stellen()

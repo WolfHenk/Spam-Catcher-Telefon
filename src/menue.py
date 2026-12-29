@@ -23,10 +23,11 @@ HEKTIK = ["sorge_1", "sorge_2", "sorge_3", "wiegenlied"]  # bei jeder weiteren U
 ZUFALL, ZUFALL_ANTEIL, ZUFALL_PAUSE = "zufall", 0.15, 8     # Anteil der Tastendruecke, danach so viele Tasten Ruhe
 OHNE_ZUFALL = {"haupt", "verwandt"}   # hier wird immer richtig verbunden
 # Leitungsstoerungen: jede hoechstens EINMAL je Anruf. (Anteil der Anrufe, fruehestens, spaetestens in s nach Beginn)
-STOERUNGEN = {"messung": (1.0, 240, 480), "fehlverbindung": (1.0, 240, 480)}
+STOERUNGEN = {"messung": (1.0, 240, 480), "fehlverbindung": (1.0, 240, 480), "stoerungsdienst": (1.0, 240, 480)}
 STOERUNG_ABSTAND = 60                 # s Ruhe zwischen zwei verschiedenen Stoerungen
 OHNE_STOERUNG = {"morse_ja", "verwandt", "verwandt_ernst", "ende_zeit", "mitschnitt"}
 VORWEG = None              # Station vor dem Hauptmenue; start.py setzt hier "mitschnitt", wenn aufgezeichnet und darauf hingewiesen wird
+ZEIT_NUMMER = "023433881838"   # Telefonmuseum Telekom-Historik e.V., Bochum; nur mit ZEITANSAGE_MUSEUM=ja und TELEFON_FLATRATE=ja
 START, UNBELEGT, STILLE, ENDE = "haupt", "warte_taste", "warte_still", "ende_zeit"
 
 def m(text, _more=None, **t): return {"text": text, "tasten": {k[1:]: v for k, v in t.items()}, **(_more or {})}
@@ -38,7 +39,7 @@ STATIONEN = {
  # --- Verwandte: ERNST GEMEINT, kurz halten, kein Labyrinth, danach wird aufgelegt
  "verwandt": m("Sind Sie wirklich mit uns verwandt und benutzen eine sehr alte Rufnummer von uns, drücken Sie die Eins. Wenn nicht, drücken Sie die Zwei.",
     _1="verwandt_ernst", _2="sonstige"),
- "verwandt_ernst": a("Schön, dass Sie anrufen. Diese Rufnummer verwenden wir nicht mehr. Bitte schreiben Sie uns eine E-Mail, an die mindestens genauso alte E-Mail-Adresse, die Sie von uns haben. Die funktioniert nämlich noch. Das ist ernst gemeint, wir freuen uns auf Ihre Nachricht. Auf Wiederhören.", None),
+ "verwandt_ernst": a("Schön, dass Sie anrufen. Diese Rufnummer verwenden wir nicht mehr. Bitte melden Sie sich auf einem anderen Weg bei uns, zum Beispiel per E-Mail oder mit einer Postkarte. Das ist ernst gemeint, wir freuen uns auf Ihre Nachricht. Auf Wiederhören.", None),
  # --- Hausherr
  "herr": m("Sie möchten den Hausherrn sprechen. Ist Ihr Anliegen privat, drücken Sie die Eins. Ist Ihr Anliegen technisch, drücken Sie die Zwei. Möchten Sie lieber eine schriftliche Nachricht hinterlassen, drücken Sie die Drei. Gehören Sie zum Lehrkörper der zu unterrichtenden minderjährigen Person, die in diesem Hause wohnt, drücken Sie die Vier.",
     _1="sprache", _2="technik", _3="modem", _4="schule"),
@@ -166,6 +167,7 @@ STATIONEN = {
  # --- Leitungsstoerungen: unterbrechen das Gespraech, reagieren auf keine Taste (fest), danach geht es an derselben Stelle weiter
  "messung": a("[Sonderton, Beamter: Amtliche Signal-Rausch-Abstands-Kontrollmessung. Bitte keine Geräusche erzeugen, da die Messung sonst möglicherweise wiederholt werden muss. 5 Rauschproben, Sonderton: Messung durchgeführt.]", HIER, aufnahme="messung.wav", fest=True),
  "fehlverbindung": a("[Knack, Relaisfeder, junger Bankmensch, empört: Herr Schnuppendrall! So geht das aber nicht! Also wir als Bank müssen schon ... Knack.]", HIER, aufnahme="fehlverbindung.wav", fest=True),
+ "stoerungsdienst": a("[Sonderton, Techniker: Fernmeldestörungsdienst Alsfeld. Einen Moment bitte, wir haben eine Störung bei Ihnen festgestellt, wir müssen einmal Messungen machen. Messtöne, Sonderton: Keine Störung, Ihr Gespräch wird jetzt fortgesetzt.]", HIER, aufnahme="stoerungsdienst.wav", fest=True),
  "mitschnitt": a("Guten Tag. Dieses Gespräch wird aufgezeichnet. Wenn Sie damit nicht einverstanden sind, legen Sie bitte jetzt auf.", "haupt"),
  # --- Warteschleifen und Ende
  "warte_taste": a("Einen Augenblick bitte. Ihr Anruf ist uns wichtig.", HIER, klang="freude"),

@@ -1,0 +1,9 @@
+#!/bin/sh
+# Laedt die virtuelle Soundkarte, aber nur, wenn die Zeitansage aus dem Museum eingeschaltet und die Flatrate bestaetigt ist
+C=/etc/spam-catcher-telefon/spam-catcher.conf
+ja() { grep -Eiq "^[[:space:]]*$1[[:space:]]*=[[:space:]]*ja[[:space:]]*$" "$C"; }
+if ja ZEITANSAGE_MUSEUM && ja TELEFON_FLATRATE && [ ! -e /proc/asound/SpamCatcher ]; then
+  # index=-2: irgendein freier Platz, nur nicht der erste, damit die normale Soundkarte ihren behaelt
+  modprobe snd-aloop id=SpamCatcher pcm_substreams=4 index=-2 && sleep 1
+fi
+exit 0
