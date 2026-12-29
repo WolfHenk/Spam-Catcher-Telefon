@@ -128,6 +128,9 @@ Die Einstelldatei enthält das Kennwort und ist deshalb nur für root und den Di
 Wer beim Wiegenlied ungeduldig wird, bekommt die Uhrzeit angesagt. Ab Werk macht das die künstliche Stimme. Auf Wunsch kommt
 die historische Zeitansage vom [Telefonmuseum Telekom-Historik e.V.](https://www.telekom-historik.de) in Bochum.
 
+Zu hören ist dann ein Gerät des Museums: die Magnetton-Großanlage von Siemens & Halske aus dem Jahr 1958 mit drei
+Endlos-Tonbändern. Die Stimme, die damals in ganz Deutschland die Uhrzeit ansagte, gehört Elvira Bader vom Funkamt Hamburg.
+
 **Achtung, Kosten:** Dafür ruft dein Anschluss selbst eine Festnetznummer in Bochum an, 0234 33881838. Ohne Flatrate ins
 Festnetz können Gebühren anfallen. Deshalb ist die Funktion aus und startet nur, wenn beide Zeilen auf `ja` stehen:
 
