@@ -1,0 +1,33 @@
+[Unit]
+Description=Spam-Catcher-Telefon
+Wants=network-online.target
+After=network-online.target
+# nie aufgeben, auch wenn FRITZ!Box oder Netz lange fehlen
+StartLimitIntervalSec=0
+
+[Service]
+User=spam-catcher
+Group=spam-catcher
+RuntimeDirectory=spam-catcher-telefon
+RuntimeDirectoryMode=0700
+StateDirectory=spam-catcher-telefon
+StateDirectoryMode=0750
+ExecStart=/usr/bin/python3 -u -B /usr/share/spam-catcher-telefon/start.py
+Restart=always
+RestartSec=10
+# 78 = Einstellung fehlt oder ist falsch: warten, bis jemand die Datei berichtigt
+RestartPreventExitStatus=78
+KillMode=mixed
+TimeoutStopSec=75
+# Mitschnitte: Gruppe spam-catcher darf lesen, sonst niemand
+UMask=0027
+NoNewPrivileges=yes
+# full statt strict: der Mitschnitt darf in jeden Ordner, fuer den der Benutzer Rechte hat
+ProtectSystem=full
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+
+[Install]
+WantedBy=multi-user.target

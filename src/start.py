@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Spam-Catcher-Telefon - Start. Liest die Einstelldatei, startet baresip als IP-Telefon und haengt die Steuerung daran.
+Mitschnitt: baresip schreibt beide Richtungen als WAV, nach dem Gespraech mischt sox daraus eine MP3-Datei."""
+import asyncio, glob, logging, os, pathlib, re, shutil, signal, sys, time
+import menue as M
+from steuerung import Betrieb
+log = logging.getLogger("spam-catcher"); HIER = pathlib.Path(__file__).resolve().parent
+DATEI = os.environ.get("SPAM_CATCHER_CONF", "/etc/spam-catcher-telefon/spam-catcher.conf")
+VORGABE = {"FRITZBOX": "fritz.box", "BENUTZERNAME": "", "KENNWORT": "", "MAX_MINUTEN": "60", "STOERUNGEN_PROZENT": "50",
+    "MITSCHNITT": "nein", "MITSCHNITT_HINWEIS": "ja", "MITSCHNITT_ORDNER": "/var/lib/spam-catcher-telefon/mitschnitte"}
+def halt(text): log.error("NICHT GESTARTET: %s", text); sys.exit(78)      # 78: Einstellung falsch, systemd startet dann nicht neu
+def einstellungen(pfad):
+    e = dict(VORGABE)
+    try: zeilen = pathlib.Path(pfad).read_text(encoding="utf-8").splitlines()
+    except OSError as f: halt(f"{pfad} nicht lesbar ({f.strerror})")
+    for nr, z in enumerate(zeilen, 1):
+        z = z.strip()
+        if not z or z.startswith("#"): continue
+        k, gleich, w = z.partition("="); k = k.strip().upper()
+        if not gleich or k not in e: halt(f"{pfad}, Zeile {nr}: unbekannte Einstellung")
+        e[k] = w.strip()
+    if not e["BENUTZERNAME"] or not e["KENNWORT"]: halt(f"Bitte BENUTZERNAME und KENNWORT des IP-Telefons in {pfad} eintragen, danach: sudo systemctl restart spam-catcher-telefon")
+    if not re.fullmatch(r"[\w.:\[\]-]+", e["FRITZBOX"]): halt("FRITZBOX: nur Name oder Adresse, zum Beispiel fritz.box")
+    if not re.fullmatch(r"[\w.+*-]+", e["BENUTZERNAME"], re.A): halt("BENUTZERNAME: bitte nur Buchstaben ohne Umlaute, Ziffern und . + * - _")
+    if re.search(r'[\s;,<>"]', e["KENNWORT"]): halt('KENNWORT: bitte ohne Leerzeichen und ohne ; , < > "')
+    for k in ("MITSCHNITT", "MITSCHNITT_HINWEIS"):
+        if e[k].lower() not in ("ja", "nein"): halt(f"{k}: bitte ja oder nein")
+        e[k] = e[k].lower() == "ja"
+    for k, a, b in (("MAX_MINUTEN", 1, 600), ("STOERUNGEN_PROZENT", 0, 100)):
+        if not e[k].isdigit() or not a <= int(e[k]) <= b: halt(f"{k}: bitte eine Zahl von {a} bis {b}")
+        e[k] = int(e[k])
+    return e
+
+class Mitschnitt:
+    """roh: Ordner fuer die laufende Aufnahme. warten: fertige MP3, solange das Ziel (etwa ein NAS) nicht erreichbar ist."""
+    def __init__(self, stand, ziel): self.roh, self.warten, self.ziel, self.sperre = stand / "roh", stand / "wartend", pathlib.Path(ziel), asyncio.Lock(); [o.mkdir(parents=True, exist_ok=True) for o in (self.roh, self.warten)]; [f.unlink() for f in self.roh.glob("*")]
+    async def fertig(self, anrufer, beginn):
+        async with self.sperre:
+            await asyncio.sleep(.5); wav = sorted(self.roh.glob("*.wav"))        # baresip schliesst die Dateien am Gespraechsende
+            nummer = re.sub(r"[^0-9+*#]", "", re.sub(r"^sips?:|@.*", "", anrufer)) or "unbekannt"
+            mp3 = self.warten / f"{time.strftime('%Y-%m-%d_%H-%M-%S', time.localtime(beginn))}_{nummer}.mp3"
+            if wav:
+                ein = [x for f in wav for x in ("-v", "0.8", str(f))]
+                p = await asyncio.create_subprocess_exec("sox", *(["-m"] if len(wav) > 1 else []), *ein, "-c", "1", "-C", "32", str(mp3), stderr=asyncio.subprocess.PIPE); _, f = await p.communicate()
+                if p.returncode: log.error("Mitschnitt: sox meldet %s", f.decode(errors="replace").strip()); mp3.unlink(missing_ok=True)
+                [x.unlink() for x in wav]
+            await asyncio.to_thread(self.abliefern)
+    def abliefern(self):
+        for f in sorted(self.warten.glob("*.mp3")):
+            try: self.ziel.mkdir(parents=True, exist_ok=True); teil = self.ziel / (f.name + ".teil"); shutil.copyfile(f, teil); teil.rename(self.ziel / f.name); f.unlink(); log.info("Mitschnitt gespeichert: %s", self.ziel / f.name)
+            except OSError as x: return log.error("Mitschnitt: %s nicht beschreibbar (%s). Datei wartet in %s und wird nach dem naechsten Gespraech erneut abgelegt", self.ziel, x.strerror, self.warten)
+
+def telefon_einrichten(o, e, roh, ctrl):
+    """Ordner fuer baresip schreiben. Er liegt im Arbeitsspeicher (/run) und ist nur fuer den Dienst lesbar."""
+    o.mkdir(mode=0o700, parents=True, exist_ok=True); o.chmod(0o700)
+    module = next(iter(glob.glob("/usr/lib/baresip/modules") + glob.glob("/usr/lib/*/baresip/modules")), None) or halt("baresip-Module nicht gefunden, ist baresip-core installiert?")
+    (o / "config").write_text(f"""# erzeugt von start.py, Aenderungen gehen verloren
+poll_method epoll
+call_local_timeout 120
+call_max_calls 1
+audio_player aubridge,ohr
+audio_source aufile,{HIER}/ansagen/stille.wav
+audio_alert aubridge,nix
+ausrc_format s16
+auplay_format s16
+auenc_format s16
+audec_format s16
+audio_buffer 20-160
+jitter_buffer_type fixed
+jitter_buffer_delay 5-10
+rtp_stats no
+module_path {module}
+module g711.so
+module aufile.so
+module aubridge.so
+{f'module sndfile.so{chr(10)}snd_path {roh}' if roh else '# kein Mitschnitt'}
+module_tmp uuid.so
+module_tmp account.so
+module_app ctrl_tcp.so
+module_app menu.so
+ctrl_tcp_listen 127.0.0.1:{ctrl}
+{os.environ.get('SPAM_CATCHER_EXTRA', '')}
+""")
+    (o / "accounts").touch(mode=0o600); (o / "accounts").chmod(0o600)
+    (o / "accounts").write_text(f"<sip:{e['BENUTZERNAME']}@{e['FRITZBOX']}>;auth_pass={e['KENNWORT']};answermode=auto;regint={os.environ.get('SPAM_CATCHER_REGINT', '300')}\n"); (o / "contacts").write_text("")
+
+async def main():
+    e = einstellungen(DATEI); M.MAX_GESPRAECH = 60 * e["MAX_MINUTEN"]; M.STOERUNGEN = {n: (e["STOERUNGEN_PROZENT"] / 100, *z[1:]) for n, z in M.STOERUNGEN.items()}
+    lauf = pathlib.Path(os.environ.get("RUNTIME_DIRECTORY", "/run/spam-catcher-telefon")); stand = pathlib.Path(os.environ.get("STATE_DIRECTORY", "/var/lib/spam-catcher-telefon"))
+    ctrl = int(os.environ.get("SPAM_CATCHER_CTRL", 4444)); mit = Mitschnitt(stand, e["MITSCHNITT_ORDNER"]) if e["MITSCHNITT"] else None; jobs = set()
+    if mit and e["MITSCHNITT_HINWEIS"]: M.VORWEG = "mitschnitt"
+    log.info("Mitschnitt %s", f"an, Ziel {mit.ziel}, Hinweis {'an' if M.VORWEG else 'AUS'}" if mit else "aus")
+    telefon_einrichten(lauf / "telefon", e, mit and mit.roh, ctrl)
+    def danach(*x):
+        if mit: j = asyncio.ensure_future(mit.fertig(*x)); jobs.add(j); j.add_done_callback(jobs.discard)
+    b = Betrieb(HIER / "ansagen", lauf, ("127.0.0.1", ctrl), danach)
+    with open(lauf / "telefon" / "protokoll", "w") as aus: tel = await asyncio.create_subprocess_exec("baresip", "-f", str(lauf / "telefon"), cwd=lauf, stdin=asyncio.subprocess.DEVNULL, stdout=aus, stderr=aus)
+    schluss = asyncio.Event(); [asyncio.get_running_loop().add_signal_handler(s, schluss.set) for s in (signal.SIGTERM, signal.SIGINT)]
+    laeuft = [asyncio.ensure_future(x) for x in (b.laufen(), tel.wait(), schluss.wait())]
+    await asyncio.wait(laeuft, return_when=asyncio.FIRST_COMPLETED)
+    if tel.returncode is None:
+        tel.send_signal(signal.SIGINT)                                         # meldet sich bei der FRITZ!Box ab
+        try: await asyncio.wait_for(tel.wait(), 5)
+        except asyncio.TimeoutError: tel.kill()
+    if jobs: await asyncio.wait(jobs, timeout=60)
+    if not schluss.is_set(): log.error("baresip oder Steuerung unerwartet beendet"); os._exit(1)
+    [j.cancel() for j in laeuft]
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s" if os.environ.get("JOURNAL_STREAM") else "%(asctime)s %(message)s")
+    asyncio.run(main())
