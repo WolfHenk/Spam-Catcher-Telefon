@@ -18,7 +18,7 @@ oder einem anderen Rechner mit Debian oder Ubuntu und braucht weder Internetdien
 |---|---|
 | Version | 0.1.0, erste Veröffentlichung |
 | Läuft auf | Debian ab 12, Ubuntu ab 24.04, Raspberry Pi OS ab 12 |
-| Geprüft mit | Debian 13 und Debian 12 auf einem ARM-Rechner (64 Bit), mit nachgebauter FRITZ!Box. Ubuntu, 32-Bit-Raspberry und PC sind noch ungeprüft |
+| Geprüft mit | Debian 13 und 12 auf einem ARM-Rechner (64 Bit), Ubuntu 24.04 auf einem PC, jeweils mit nachgebauter FRITZ!Box. 32-Bit-Raspberry noch ungeprüft |
 | Braucht | FRITZ!Box mit IP-Telefon-Funktion, etwa 40 MB Platz |
 | Lizenz | [Spam-Catcher-Telefon-Lizenz 1.1](LICENSE), kostenlos, auch gewerblich |
 
@@ -112,6 +112,7 @@ nächsten Gespräch noch einmal abgelegt.
 |---|---|
 | `NICHT GESTARTET: …` | In der Einstelldatei stimmt etwas nicht, die Meldung nennt die Stelle |
 | `ANMELDUNG FEHLGESCHLAGEN` | Adresse, Benutzername und Kennwort mit der FRITZ!Box vergleichen |
+| `baresip oder Steuerung unerwartet beendet`, alle paar Sekunden | Ist IPv6 auf dem Rechner ganz abgeschaltet? Die ältere baresip-Fassung in Debian 12 und Ubuntu 24.04 startet dann nicht |
 | Angemeldet, aber es klingelt woanders | Die Rufnummer ist noch einem anderen Telefon zugeordnet |
 
 ## Entfernen
