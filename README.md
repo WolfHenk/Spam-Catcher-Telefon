@@ -69,6 +69,28 @@ Schließ den Rechner am besten mit einem **Netzwerkkabel** an und nicht über WL
 Empfehlung: In der FRITZ!Box für dieses Telefon alle abgehenden Gespräche sperren. Es braucht keine (sofern die echte
 Zeitansage nicht verwendet wird, siehe unten).
 
+## Gesperrte Nummern gleich mit ins Labyrinth schicken
+
+Viele haben in der FRITZ!Box schon ein Telefonbuch mit Sperrnummern. Diese Anrufer müssen nicht abgewiesen werden. Sie können
+**alle** im Labyrinth landen, egal, welche deiner Rufnummern sie wählen:
+
+1. **Sperre aufheben:** Unter „Telefonie“, „Rufbehandlung“, „Rufsperren“ die Sperre für dieses Telefonbuch löschen. Gesperrte
+   Anrufe weist die FRITZ!Box sonst ab, bevor sie umgeleitet werden können. Das Telefonbuch selbst bleibt erhalten.
+2. **Umleitung anlegen:** Unter „Telefonie“, „Rufbehandlung“, „Rufumleitung“ auf „Neue Rufumleitung“ gehen und einstellen:
+   - „Anrufe von“: „Gesamtes Telefonbuch“, darunter dein Telefonbuch mit den Sperrnummern und „an alle Rufnummern“
+   - „an Telefon“: das Spam-Catcher-Telefon, hier heißt es „Labyrinth“
+   - Art der Umleitung: sofort
+3. **Ausprobieren:** Deine Handynummer in das Sperr-Telefonbuch eintragen und eine deiner normalen Nummern anrufen. Danach
+   wieder herausnehmen, sonst kommst du selbst nicht mehr durch.
+
+![Neue Rufumleitung in der FRITZ!Box: Anrufe von allen Nummern der Sperrliste gehen an das Telefon Labyrinth](bilder/rufumleitung.png)
+
+Gut zu wissen:
+
+- Nimm als Ziel das **Telefon** und nicht die Rufnummer. So bleibt der Anruf im Haus, kostet nichts und belegt keine zweite Leitung.
+- Taucht deine Sperrliste in der Auswahl nicht auf, leg ein eigenes Telefonbuch an, zum Beispiel „Spam“, und übernimm die Nummern dorthin.
+- Das Labyrinth nimmt immer nur einen Anrufer gleichzeitig an. Der nächste hört besetzt.
+
 ## Was den Anrufer erwartet
 
 - Ein Hauptmenü mit Hausherr, Hausherrin, sonstigen Anliegen, Verwandten und Meinungsumfragen, dahinter rund 80 weitere Stationen
