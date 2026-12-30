@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Spam-Catcher-Telefon - Start. Liest die Einstelldatei, startet baresip als IP-Telefon und haengt die Steuerung daran.
 Mitschnitt: baresip schreibt beide Richtungen als WAV, nach dem Gespraech mischt sox daraus eine MP3-Datei."""
-import asyncio, glob, logging, os, pathlib, re, shutil, signal, sys, time
+import asyncio, csv, glob, json, logging, os, pathlib, re, shutil, signal, sys, time, wave
 import menue as M
 from steuerung import Betrieb
 log = logging.getLogger("spam-catcher"); HIER = pathlib.Path(__file__).resolve().parent
 DATEI = os.environ.get("SPAM_CATCHER_CONF", "/etc/spam-catcher-telefon/spam-catcher.conf")
 VORGABE = {"FRITZBOX": "fritz.box", "BENUTZERNAME": "", "KENNWORT": "", "MAX_MINUTEN": "60", "STOERUNGEN_PROZENT": "50",
     "ZEITANSAGE_MUSEUM": "nein", "TELEFON_FLATRATE": "nein",
-    "MITSCHNITT": "nein", "MITSCHNITT_HINWEIS": "ja", "MITSCHNITT_ORDNER": "/var/lib/spam-catcher-telefon/mitschnitte"}
+    "MITSCHNITT": "nein", "MITSCHNITT_HINWEIS": "ja", "MITSCHNITT_ORDNER": "/var/lib/spam-catcher-telefon/mitschnitte",
+    "MESSPROTOKOLL": "nein", "MESSPROTOKOLL_ORDNER": "/var/lib/spam-catcher-telefon/messprotokolle"}
 def halt(text): log.error("NICHT GESTARTET: %s", text); sys.exit(78)      # 78: Einstellung falsch, systemd startet dann nicht neu
 def einstellungen(pfad):
     e = dict(VORGABE)
@@ -24,7 +25,7 @@ def einstellungen(pfad):
     if not re.fullmatch(r"[\w.:\[\]-]+", e["FRITZBOX"]): halt("FRITZBOX: nur Name oder Adresse, zum Beispiel fritz.box")
     if not re.fullmatch(r"[\w.+*-]+", e["BENUTZERNAME"], re.A): halt("BENUTZERNAME: bitte nur Buchstaben ohne Umlaute, Ziffern und . + * - _")
     if re.search(r'[\s;,<>"]', e["KENNWORT"]): halt('KENNWORT: bitte ohne Leerzeichen und ohne ; , < > "')
-    for k in ("MITSCHNITT", "MITSCHNITT_HINWEIS", "ZEITANSAGE_MUSEUM", "TELEFON_FLATRATE"):
+    for k in ("MITSCHNITT", "MITSCHNITT_HINWEIS", "MESSPROTOKOLL", "ZEITANSAGE_MUSEUM", "TELEFON_FLATRATE"):
         if e[k].lower() not in ("ja", "nein"): halt(f"{k}: bitte ja oder nein")
         e[k] = e[k].lower() == "ja"
     for k, a, b in (("MAX_MINUTEN", 1, 600), ("STOERUNGEN_PROZENT", 0, 100)):
@@ -33,24 +34,51 @@ def einstellungen(pfad):
     if e["ZEITANSAGE_MUSEUM"] and not e["TELEFON_FLATRATE"]: halt("ZEITANSAGE_MUSEUM=ja ruft bei jedem Wiegenlied in Bochum an. Das geht nur mit Flatrate ins Festnetz, bitte mit TELEFON_FLATRATE=ja bestaetigen")
     return e
 
+def ansagen(ziel):
+    """Mitgelieferte Ansagen, ersetzt durch eigene WAV gleichen Namens aus dem Ordner "ansagen" neben der Einstelldatei.
+    Laenge messen und Stille anhaengen macht das Programm. Ein Update des Pakets fasst die eigenen Dateien nicht an."""
+    eigene = sorted(pathlib.Path(DATEI).parent.joinpath("ansagen").glob("*.wav"))
+    if not eigene: return HIER / "ansagen"
+    shutil.rmtree(ziel, ignore_errors=True); ziel.mkdir(mode=0o700); dauer = json.loads((HIER / "ansagen/dauer.json").read_text())
+    for f in (HIER / "ansagen").glob("*.wav"): (ziel / f.name).symlink_to(f)
+    for f in eigene:
+        if f.stem not in M.STATIONEN: halt(f"{f}: eine Ansage dieses Namens gibt es nicht, die Namen stehen in BAUM.md")
+        try:
+            with wave.open(str(f)) as w: form, b = (w.getnchannels(), w.getsampwidth(), w.getframerate()), w.readframes(w.getnframes())
+        except (OSError, EOFError, wave.Error) as x: halt(f"{f} nicht lesbar ({x})")
+        if form != (1, 2, 8000): halt(f"{f}: bitte 8000 Hz, mono, 16 Bit")
+        dauer[f.stem] = round(len(b) / 16000, 3); (ziel / f.name).unlink()
+        with wave.open(str(ziel / f.name), "wb") as w: w.setparams((1, 2, 8000, 0, "NONE", "")); w.writeframes(b + bytes(16000 * (M.STATIONEN[f.stem].get("frist", M.FRIST) + 6)))
+    (ziel / "dauer.json").write_text(json.dumps(dauer)); log.info("Eigene Ansagen: %s", ", ".join(f.stem for f in eigene)); return ziel
+
+def dateiname(anrufer, beginn):
+    return time.strftime("%Y-%m-%d_%H-%M-%S", time.localtime(beginn)) + "_" + (re.sub(r"[^0-9+*#]", "", re.sub(r"^sips?:|@.*", "", anrufer)) or "unbekannt")
+def abliefern(warten, ziel, endung, was):
+    """Fertige Dateien ans Ziel bringen. Ist es nicht erreichbar, warten sie bis nach dem naechsten Gespraech."""
+    for f in sorted(warten.glob("*" + endung)):
+        try: ziel.mkdir(parents=True, exist_ok=True); teil = ziel / (f.name + ".teil"); shutil.copyfile(f, teil); teil.rename(ziel / f.name); f.unlink(); log.info("%s gespeichert: %s", was, ziel / f.name)
+        except OSError as x: return log.error("%s: %s nicht beschreibbar (%s). Datei wartet in %s und wird nach dem naechsten Gespraech erneut abgelegt", was, ziel, x.strerror, warten)
+
 class Mitschnitt:
     """roh: Ordner fuer die laufende Aufnahme. warten: fertige MP3, solange das Ziel (etwa ein NAS) nicht erreichbar ist."""
     def __init__(self, stand, ziel): self.roh, self.warten, self.ziel, self.sperre = stand / "roh", stand / "wartend", pathlib.Path(ziel), asyncio.Lock(); [o.mkdir(parents=True, exist_ok=True) for o in (self.roh, self.warten)]; [f.unlink() for f in self.roh.glob("*")]
     async def fertig(self, anrufer, beginn):
         async with self.sperre:
             await asyncio.sleep(.5); wav = sorted(self.roh.glob("*.wav"))        # baresip schliesst die Dateien am Gespraechsende
-            nummer = re.sub(r"[^0-9+*#]", "", re.sub(r"^sips?:|@.*", "", anrufer)) or "unbekannt"
-            mp3 = self.warten / f"{time.strftime('%Y-%m-%d_%H-%M-%S', time.localtime(beginn))}_{nummer}.mp3"
+            mp3 = self.warten / (dateiname(anrufer, beginn) + ".mp3")
             if wav:
                 ein = [x for f in wav for x in ("-v", "0.8", str(f))]
                 p = await asyncio.create_subprocess_exec("sox", *(["-m"] if len(wav) > 1 else []), *ein, "-c", "1", "-C", "32", str(mp3), stderr=asyncio.subprocess.PIPE); _, f = await p.communicate()
                 if p.returncode: log.error("Mitschnitt: sox meldet %s", f.decode(errors="replace").strip()); mp3.unlink(missing_ok=True)
                 [x.unlink() for x in wav]
-            await asyncio.to_thread(self.abliefern)
-    def abliefern(self):
-        for f in sorted(self.warten.glob("*.mp3")):
-            try: self.ziel.mkdir(parents=True, exist_ok=True); teil = self.ziel / (f.name + ".teil"); shutil.copyfile(f, teil); teil.rename(self.ziel / f.name); f.unlink(); log.info("Mitschnitt gespeichert: %s", self.ziel / f.name)
-            except OSError as x: return log.error("Mitschnitt: %s nicht beschreibbar (%s). Datei wartet in %s und wird nach dem naechsten Gespraech erneut abgelegt", self.ziel, x.strerror, self.warten)
+            await asyncio.to_thread(abliefern, self.warten, self.ziel, ".mp3", "Mitschnitt")
+
+def messprotokoll(warten, ziel, anrufer, beginn, zeilen):
+    """Eine CSV je Gespraech: Stationen und Tasten mit Sekunde, kein Ton"""
+    warten.mkdir(parents=True, exist_ok=True); neu = warten / (dateiname(anrufer, beginn) + ".csv")
+    with open(neu, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, delimiter=";"); w.writerow(("Sekunde", "Ereignis", "Wert")); w.writerows((str(a).replace(".", ","), b, c) for a, b, c in zeilen)
+    abliefern(warten, ziel, ".csv", "Messprotokoll")
 
 def telefon_einrichten(o, e, roh, ctrl, museum=None):
     """museum: None = ohne, False = Haupttelefon mit virtueller Soundkarte, True = zweites Telefon, das nur beim Museum anruft"""
@@ -58,11 +86,12 @@ def telefon_einrichten(o, e, roh, ctrl, museum=None):
     """Ordner fuer baresip schreiben. Er liegt im Arbeitsspeicher (/run) und ist nur fuer den Dienst lesbar."""
     o.mkdir(mode=0o700, parents=True, exist_ok=True); o.chmod(0o700)
     module = next(iter(glob.glob("/usr/lib/baresip/modules") + glob.glob("/usr/lib/*/baresip/modules")), None) or halt("baresip-Module nicht gefunden, ist baresip-core installiert?")
+    ohr = haupt and b"auplay_register" in pathlib.Path(module, "aufile.so").read_bytes()      # erst baresip ab 1.1 kann den Ton weiterreichen
     (o / "config").write_text(f"""# erzeugt von start.py, Aenderungen gehen verloren
 poll_method epoll
 call_local_timeout 120
 call_max_calls 1
-audio_player {'aubridge,ohr' if haupt else 'alsa,hw:SpamCatcher,0,2'}
+audio_player {f'aufile,{o}/ohr' if ohr else 'aubridge,ohr' if haupt else 'alsa,hw:SpamCatcher,0,2'}
 audio_source {f'aufile,{HIER}/ansagen/stille.wav' if haupt else 'alsa,hw:SpamCatcher,1,3'}
 audio_alert aubridge,nix
 ausrc_format s16
@@ -85,8 +114,11 @@ module_tmp account.so
 module_app menu.so
 {os.environ.get('SPAM_CATCHER_EXTRA' if haupt else 'SPAM_CATCHER_EXTRA2', '')}
 """)
+    (o / "ohr").unlink(missing_ok=True)
+    if ohr: os.mkfifo(o / "ohr", 0o600)      # Rohr statt Datei: der Ton wird nur auf Tasten abgehoert, nie gespeichert
     (o / "accounts").touch(mode=0o600); (o / "accounts").chmod(0o600)
     (o / "accounts").write_text(f"<sip:{e['BENUTZERNAME']}@{e['FRITZBOX']}>;auth_pass={e['KENNWORT']};answermode={'auto' if haupt else 'manual'};regint={300 if haupt else 0}\n"); (o / "contacts").write_text("")
+    return o / "ohr" if ohr else None
 
 async def main():
     e = einstellungen(DATEI); M.MAX_GESPRAECH = 60 * e["MAX_MINUTEN"]; M.STOERUNGEN = {n: (e["STOERUNGEN_PROZENT"] / 100, *z[1:]) for n, z in M.STOERUNGEN.items()}
@@ -99,10 +131,15 @@ async def main():
     log.info("Zeitansage %s", f"vom Telefonmuseum Bochum, Nummer {M.ZEIT_NUMMER}, Flatrate bestaetigt" if museum else "mit eigener Stimme")
     if museum: telefon_einrichten(museum, e, None, ctrl, True)
     M.ZEIT_NUMMER = os.environ.get("SPAM_CATCHER_ZEIT", M.ZEIT_NUMMER)
-    telefon_einrichten(lauf / "telefon", e, mit and mit.roh, ctrl, False if museum else None)
-    def danach(*x):
-        if mit: j = asyncio.ensure_future(mit.fertig(*x)); jobs.add(j); j.add_done_callback(jobs.discard)
-    b = Betrieb(HIER / "ansagen", lauf, ("127.0.0.1", ctrl), danach, museum)
+    ohr = telefon_einrichten(lauf / "telefon", e, mit and mit.roh, ctrl, False if museum else None)
+    if ohr: log.info("Tasten werden als Meldung und als Ton erkannt")
+    else: log.warning("Tasten werden nur als Meldung der FRITZ!Box erkannt, fuer die Erkennung am Ton ist baresip ab 1.1 noetig (Debian 13)")
+    log.info("Messprotokoll %s", f"an, Ziel {e['MESSPROTOKOLL_ORDNER']}" if e["MESSPROTOKOLL"] else "aus")
+    def danach(anrufer, beginn, zeilen):
+        x = [mit.fertig(anrufer, beginn)] if mit else []
+        if e["MESSPROTOKOLL"]: x.append(asyncio.to_thread(messprotokoll, stand / "messprotokoll-wartend", pathlib.Path(e["MESSPROTOKOLL_ORDNER"]), anrufer, beginn, zeilen))
+        for y in x: j = asyncio.ensure_future(y); jobs.add(j); j.add_done_callback(jobs.discard)
+    b = Betrieb(ansagen(lauf / "ansagen"), lauf, ("127.0.0.1", ctrl), danach, museum, ohr)
     with open(lauf / "telefon" / "protokoll", "w") as aus: tel = await asyncio.create_subprocess_exec("baresip", "-f", str(lauf / "telefon"), cwd=lauf, stdin=asyncio.subprocess.DEVNULL, stdout=aus, stderr=aus)
     schluss = asyncio.Event(); [asyncio.get_running_loop().add_signal_handler(s, schluss.set) for s in (signal.SIGTERM, signal.SIGINT)]
     laeuft = [asyncio.ensure_future(x) for x in (b.laufen(), tel.wait(), schluss.wait())]

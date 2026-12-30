@@ -4,8 +4,9 @@
 Aufbau: Ablauf = reine Logik ohne Uhr und Telefon (dadurch testbar), Betrieb = Verbindung zu baresip.
 Verriegelung: Eine Ansage laeuft nur bei bestehendem Gespraech; nach dem Gespraech ist alles zurueckgesetzt.
 """
-import array, asyncio, collections, datetime, json, logging, pathlib, random, re, sys, time, wave, zoneinfo
+import array, asyncio, collections, datetime, json, logging, os, pathlib, random, re, sys, time, wave, zoneinfo
 import menue as M
+from toene import Tonwahl
 log = logging.getLogger("spam-catcher")
 RATE = 8000
 
@@ -36,7 +37,7 @@ class Ablauf:
         (_, n), *rest = self.geplant; s = M.STATIONEN[self.station]
         if self.ende: self.geplant = []; return
         if self.station in M.OHNE_STOERUNG or "jede" in s or s.get("fest"): self.geplant = sorted([(t + 15, n), *rest]); return
-        self.zu(n, t); self.geplant = [(max(x, self.wann + M.STOERUNG_ABSTAND), m) for x, m in rest]
+        self.zu(n, t); self.geplant = [(max(x, self.wann + M.STOERUNG_ABSTAND + self.zufall() * M.STOERUNG_STREUUNG), m) for x, m in rest]
     def naechstes(self): return min([self.wann, *(x for x, _ in self.geplant[:1])])
     def faellig(self, t):
         if self.geplant and self.geplant[0][0] <= self.wann and self.geplant[0][0] <= t + .01: return self.stoeren(t)
@@ -82,8 +83,10 @@ def zeitansage(ordner, station, jetzt):
     return d, ziel
 
 class Betrieb:
-    def __init__(self, ordner, lauf, adresse=("127.0.0.1", 4444), danach=None, museum=None):
-        """danach(anrufer, beginn): wird nach jedem Gespraech aufgerufen. museum: Ordner des zweiten Telefons fuer die echte Zeitansage."""
+    def __init__(self, ordner, lauf, adresse=("127.0.0.1", 4444), danach=None, museum=None, ohr=None):
+        """danach(anrufer, beginn, protokoll): wird nach jedem Gespraech aufgerufen. museum: Ordner des zweiten Telefons fuer die echte Zeitansage.
+        ohr: Rohr (FIFO), in das baresip den Ton des Anrufers schreibt; daraus werden nur die Tastentoene gelesen."""
+        self.ohr = ohr; self.tonwahl = Tonwahl(); self.vorher, self.offen = {}, []
         self.museum = museum; self.zeit = self.umschalten = None; self.live = self.aufschaltung = False
         self.ordner, self.lauf, self.adresse, self.danach = pathlib.Path(ordner), pathlib.Path(lauf), adresse, danach
         self.dauer = json.loads((self.ordner / "dauer.json").read_text()); self.wecker = None; self.nr = 0; self.aktiv = None; self.angemeldet = None
@@ -117,7 +120,23 @@ class Betrieb:
         if self.zeit and not self.zeit.done(): self.zeit.cancel()
         self.zeit = None
     def museum_auf(self): self.umschalten = None; self.aufschaltung = True; self.senden("ausrc", "alsa,hw:SpamCatcher,1,2")
+    def taste(self, weg, k, t):
+        """Tasten kommen als Meldung der FRITZ!Box und als Ton. Kommt derselbe Druck auf beiden Wegen, zaehlt er einmal."""
+        v = self.vorher.get(weg)
+        if v and v[0] == k and t - v[1] < .15: return                          # die FRITZ!Box meldet manche Taste doppelt
+        self.vorher[weg] = (k, t); self.offen = [o for o in self.offen if t - o[2] < .8]
+        for o in self.offen:
+            if o[0] != weg and o[1] == k: self.offen.remove(o); return
+        self.offen.append((weg, k, t)); self.messen(f"Taste ({weg})", k); self.ablauf.taste(k, t)
+    def messen(self, was, wert): self.protokoll.append((round(time.time() - self.uhr, 2), was, wert))
+    def horchen(self):
+        """Ton des Anrufers aus dem Rohr holen, Tasten auswerten, Rest sofort verwerfen"""
+        try: b = os.read(self.rohr, 65536)
+        except BlockingIOError: return
+        for k in self.tonwahl.hoeren(b):
+            if self.aktiv: self.taste("ton", k, asyncio.get_running_loop().time()); self.stellen()
     def spielen(self, n):
+        self.messen("Station", n)
         zeit = M.STATIONEN[n].get("zeit")
         if n == "wiegenlied" and self.museum and self.zeit is None: self.zeit = asyncio.create_task(self.museum_anrufen())
         elif not zeit and n != "wiegenlied": self.museum_aus()
@@ -151,11 +170,11 @@ class Betrieb:
         if typ in ("REGISTER_OK", "REGISTER_FAIL"): return self.anmeldung(typ, e.get("param"))
         if typ == "CALL_ESTABLISHED" and not self.aktiv: self.beginnen(ruf, t, e.get("peeruri", "unbekannt"))
         elif ruf != self.aktiv: return
-        elif typ == "CALL_DTMF_START" and e.get("param"): self.ablauf.taste(e["param"], t)
+        elif typ == "CALL_DTMF_START" and e.get("param"): self.taste("meldung", e["param"], t)
         elif typ == "CALL_CLOSED":
             log.info("Gespraech beendet: %d s, %d Tasten, zuletzt %s", t - self.t0, self.ablauf.tasten, self.ablauf.station)
-            self.museum_aus(); self.aktiv = None; self.ablauf.wann = None; self.senden("ausrc", f"aufile,{self.ordner}/stille.wav")
-            if self.danach: self.danach(self.anrufer, self.uhr)
+            self.messen("Ende", self.ablauf.station); self.museum_aus(); self.aktiv = None; self.ablauf.wann = None; self.senden("ausrc", f"aufile,{self.ordner}/stille.wav")
+            if self.danach: self.danach(self.anrufer, self.uhr, self.protokoll)
         else: return
         self.stellen()
     def abgleich(self, text):
@@ -165,8 +184,9 @@ class Betrieb:
         if self.aktiv: self.ereignis({"type": "CALL_CLOSED", "id": self.aktiv})
         if ruf: log.warning("laufendes Gespraech uebernommen"); self.beginnen(ruf, t, z[2]); self.stellen()
     def beginnen(self, ruf, t, anrufer):
-        self.aktiv, self.t0, self.uhr, self.anrufer = ruf, t, time.time(), anrufer; log.info("Gespraech beginnt: %s", anrufer); self.ablauf.start(t)
+        self.aktiv, self.t0, self.uhr, self.anrufer = ruf, t, time.time(), anrufer; self.vorher, self.offen, self.tonwahl, self.protokoll = {}, [], Tonwahl(), []; log.info("Gespraech beginnt: %s", anrufer); self.ablauf.start(t)
     async def laufen(self):
+        if self.ohr: self.rohr = os.open(self.ohr, os.O_RDWR | os.O_NONBLOCK); asyncio.get_running_loop().add_reader(self.rohr, self.horchen)      # RDWR: kein Warten auf die Gegenseite
         while True:
             try: r, self.w = await asyncio.open_connection(*self.adresse)
             except OSError: await asyncio.sleep(1); continue

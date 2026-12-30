@@ -1,4 +1,4 @@
-"""Selbst erzeugte Musik: gemeinfreie Kompositionen als Spieluhr, keine fremde Aufnahme."""
+"""Selbst erzeugte Musik: gemeinfreie Kompositionen als Spieluhr. Nur die Landpartie besteht aus echten Aufnahmen."""
 import math, array, random
 RATE = 8000
 def ton(buf, start, hz, laut, aus=1.6):
@@ -57,6 +57,10 @@ def morse(text=MORSE_TEXT, bpm=50, hz=800):
             pause(2 * p)
         pause(4 * p)
     return array.array("h", out)
+def datei(name):
+    """Fertige Tondatei (8000 Hz, mono, 16 Bit), hier die Landpartie aus echten Aufnahmen"""
+    import pathlib, wave
+    with wave.open(str(pathlib.Path(__file__).parent / name)) as w: return array.array("h", w.readframes(w.getnframes()))
 def alle():
     return {
      # Johannes Brahms, Wiegenlied op. 49 Nr. 4 (1868)
@@ -66,6 +70,6 @@ def alle():
      "freude": spiele("e1 e1 f1 g1 g1 f1 e1 d1 c1 c1 d1 e1 e1.5 d.5 d2 e1 e1 f1 g1 g1 f1 e1 d1 c1 c1 d1 e1 d1.5 c.5 c2", .5),
      # Freiton: 425 Hz, 1 s Ton, 4 s Pause
      "freiton": array.array("h", (int(7000 * math.sin(2*math.pi*425*i/RATE)) if i % (5*RATE) < RATE else 0 for i in range(19 * RATE))),
-     "modem": modem(), "morse": morse(),
+     "modem": modem(), "morse": morse(), "natur": datei("natur.wav"),
      "ton": array.array("h", (int(9000 * min(1, i/80, (3200-i)/80) * math.sin(2*math.pi*1000*i/RATE)) for i in range(3200))),
     }

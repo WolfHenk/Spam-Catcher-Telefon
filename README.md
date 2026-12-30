@@ -1,8 +1,8 @@
 # Spam-Catcher-Telefon
 
-**Ein Telefon, das Werbeanrufer beschäftigt, damit du es nicht musst** · Version 0.2.0
+**Ein Telefon, das Werbeanrufer beschäftigt, damit du es nicht musst** · Version 0.3.0
 
-**⬇️ [Paket 0.2.0 direkt herunterladen](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.2.0/releases/spam-catcher-telefon_0.2.0_all.deb)** · [Prüfsumme](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.2.0/releases/spam-catcher-telefon_0.2.0_all.deb.sha256)
+**⬇️ [Paket 0.3.0 direkt herunterladen](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.3.0/releases/spam-catcher-telefon_0.3.0_all.deb)** · [Prüfsumme](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.3.0/releases/spam-catcher-telefon_0.3.0_all.deb.sha256)
 
 Zum fünften Mal hat heute dein Telefon geklingelt, und wieder war es nur irgendjemand, der dir irgendwelchen Scheiß
 verkaufen wollte. Ist dir das auch schon passiert? Genau dafür haben wir das Spam-Catcher-Telefon entwickelt.
@@ -16,9 +16,9 @@ oder einem anderen Rechner mit Debian oder Ubuntu und braucht weder Internetdien
 
 | | |
 |---|---|
-| Version | 0.2.0 |
+| Version | 0.3.0 |
 | Läuft auf | Debian ab 12, Ubuntu ab 24.04, Raspberry Pi OS ab 12 |
-| Geprüft mit | Debian 13 und 12 auf einem ARM-Rechner (64 Bit), Ubuntu 24.04 auf einem PC, jeweils mit nachgebauter FRITZ!Box (Ubuntu und Debian 12 mit Version 0.1.0). 32-Bit-Raspberry noch ungeprüft |
+| Geprüft mit | Debian 13 auf einem ARM-Rechner (32 Bit) mit nachgebauter FRITZ!Box, die Tonerkennung zusätzlich mit Aufnahmen echter Anrufe. Version 0.2.0 auch auf ARM mit 64 Bit, Version 0.1.0 auf Debian 12 und Ubuntu 24.04 (PC). Echter Raspberry noch ungeprüft |
 | Braucht | FRITZ!Box mit IP-Telefon-Funktion, etwa 40 MB Platz |
 | Lizenz | [Spam-Catcher-Telefon-Lizenz 1.1](LICENSE), kostenlos, auch gewerblich |
 
@@ -49,7 +49,7 @@ Schließ den Rechner am besten mit einem **Netzwerkkabel** an und nicht über WL
 3. Das Paket herunterladen (Link oben) und im selben Ordner installieren:
 
    ```
-   sudo apt install ./spam-catcher-telefon_0.2.0_all.deb
+   sudo apt install ./spam-catcher-telefon_0.3.0_all.deb
    ```
 4. Benutzername und Kennwort in die Einstelldatei eintragen:
 
@@ -98,7 +98,7 @@ Gut zu wissen:
 - Eigene Abteilungen für Masseure, besondere Dienstleistungen und Lehrkräfte
 - Eine Technikabteilung mit eigener Telegrafie-Station: 50 Buchstaben pro Minute, Bleistift bereithalten
 - Ein Modem, das sehr überzeugend klingt, wenn man noch nie eins gehört hat
-- Wer ungeduldig auf die Tasten hämmert, wird umsorgt: Blutdruck, ein Glas Wasser, ein Spaziergang, ein Wiegenlied
+- Wer ungeduldig auf die Tasten hämmert, wird umsorgt: Blutdruck, ein Glas Wasser, ein Spaziergang durch die Natur, ein Wiegenlied
 - Ab der vierten Minute kann die Leitung gestört sein: Amtliche Signal-Rauschabstands-Kontrollmessungen dulden keinen
   Aufschub, und der Fernmeldestörungsdienst Alsfeld misst auch gern einmal nach
 
@@ -114,14 +114,25 @@ Alles steht in `/etc/spam-catcher-telefon/spam-catcher.conf`. Nach jeder Änderu
 | `FRITZBOX` | Name oder Adresse der FRITZ!Box | `fritz.box` |
 | `BENUTZERNAME`, `KENNWORT` | Zugangsdaten des IP-Telefons | leer |
 | `MAX_MINUTEN` | Längste Gesprächsdauer | 60 |
-| `STOERUNGEN_PROZENT` | In so viel Prozent der Gespräche kommt jede Störung vor, höchstens einmal je Gespräch | 50 |
+| `STOERUNGEN_PROZENT` | In so viel Prozent der Gespräche kommt jede Störung vor, höchstens einmal je Gespräch. Zwischen zwei Störungen liegen mindestens fünf Minuten | 50 |
 | `ZEITANSAGE_MUSEUM` | Echte Zeitansage aus dem Museum, siehe unten | nein |
 | `TELEFON_FLATRATE` | Bestätigung, dass eine Flatrate ins Festnetz besteht | nein |
 | `MITSCHNITT` | Gespräche als MP3 speichern | nein |
 | `MITSCHNITT_HINWEIS` | Der Anrufer hört am Anfang, dass aufgezeichnet wird | ja |
 | `MITSCHNITT_ORDNER` | Wohin, auch ein eingebundenes NAS | `/var/lib/spam-catcher-telefon/mitschnitte` |
+| `MESSPROTOKOLL` | Zu jedem Gespräch eine CSV-Datei mit Stationen, Tasten und Zeiten, ohne Ton | nein |
+| `MESSPROTOKOLL_ORDNER` | Wohin, auch ein eingebundenes NAS | `/var/lib/spam-catcher-telefon/messprotokolle` |
 
 Die Einstelldatei enthält das Kennwort und ist deshalb nur für root und den Dienst lesbar.
+
+## Eigene Ansagen
+
+Jede Ansage lässt sich austauschen, zum Beispiel damit im Hauptmenü dein Name vorkommt. Leg dazu eine WAV-Datei (8000 Hz, mono,
+16 Bit) in den Ordner `/etc/spam-catcher-telefon/ansagen` und starte den Dienst neu. Sie muss heißen wie die Station in
+[BAUM.md](src/BAUM.md), das Hauptmenü also `haupt.wav`. Den Ordner legst du selbst an. Ein Update lässt ihn in Ruhe, und wenn du
+eine Datei wieder löschst, kommt die mitgelieferte Ansage zurück.
+
+So wird aus einer beliebigen Aufnahme eine passende Datei: `sox aufnahme.wav -r 8000 -c 1 -b 16 haupt.wav`
 
 ## Echte Zeitansage aus dem Museum
 
@@ -165,6 +176,12 @@ anmelden: `sudo adduser $USER spam-catcher`. Für ein NAS den Ordner auf dem Rec
 `spam-catcher` Schreibrechte geben. Ist das Ziel nicht erreichbar, wartet die Datei auf dem Rechner und wird nach dem
 nächsten Gespräch noch einmal abgelegt.
 
+## Messprotokoll
+
+Wer nur wissen will, wie lange ein Anrufer durchhält und wo er aufgibt, braucht keine Aufnahme. Mit `MESSPROTOKOLL=ja` entsteht zu
+jedem Gespräch eine CSV-Datei: jede Station und jede Taste mit der Sekunde, ganz ohne Ton und deshalb auch ohne Ansage am
+Anfang. Im Dateinamen stehen Datum, Uhrzeit und Rufnummer. Das sind personenbezogene Daten, also bitte nicht herumreichen.
+
 ## Wenn es nicht klappt
 
 | Meldung im Protokoll | Was tun |
@@ -172,12 +189,22 @@ nächsten Gespräch noch einmal abgelegt.
 | `NICHT GESTARTET: …` | In der Einstelldatei stimmt etwas nicht, die Meldung nennt die Stelle |
 | `ANMELDUNG FEHLGESCHLAGEN` | Adresse, Benutzername und Kennwort mit der FRITZ!Box vergleichen |
 | `baresip oder Steuerung unerwartet beendet`, alle paar Sekunden | Ist IPv6 auf dem Rechner ganz abgeschaltet? Die ältere baresip-Fassung in Debian 12 und Ubuntu 24.04 startet dann nicht |
+| `Tasten werden nur als Meldung der FRITZ!Box erkannt` | Siehe unten, „Tasten kommen nicht an“ |
 | Angemeldet, aber es klingelt woanders | Die Rufnummer ist noch einem anderen Telefon zugeordnet |
+
+### Tasten kommen nicht an
+
+Bei manchen Anrufern meldet die FRITZ!Box nur die erste Taste, alle weiteren kommen bloß als Ton. Der Anrufer steckt dann
+fest. Seit Version 0.3.0 hört das Spam-Catcher-Telefon deshalb zusätzlich auf die Tastentöne. Der Ton wird dabei nur im
+Arbeitsspeicher auf Tasten untersucht und sofort verworfen.
+
+Das geht mit Debian 13 und Raspberry Pi OS 13. In Debian 12 und Ubuntu 24.04 ist baresip zu alt dafür, dort zählen weiterhin nur
+die Meldungen der FRITZ!Box.
 
 ## Entfernen
 
 `sudo apt remove spam-catcher-telefon` entfernt das Programm, `sudo apt purge spam-catcher-telefon` auch Einstellungen
-**und Mitschnitte unter `/var/lib/spam-catcher-telefon`**.
+**und Mitschnitte und Messprotokolle unter `/var/lib/spam-catcher-telefon`**.
 
 ## Selbst weiterbauen
 
@@ -189,10 +216,14 @@ Gib Claude oder ChatGPT den Ordner `src` und beschreib, welche Abteilung deinem 
 
 ## Wer da spricht
 
-- Menüansagen: künstliche Stimme „Kerstin“ von [Piper](https://github.com/rhasspy/piper)
-- Fehlverbindung: künstliche Stimme „Thorsten emotional“ von Piper
+- Menüansagen: künstliche Stimme „Kerstin“ von [Piper](https://github.com/OHF-Voice/piper1-gpl), Stimme gemeinfrei (CC0)
+- Fehlverbindung: künstliche Stimme „Thorsten emotional“ von [Thorsten Müller](https://github.com/thorstenMueller/Thorsten-Voice) für Piper, gemeinfrei (CC0)
 - Kontrollmessung, Störungsdienst und „Hallo?“: Wolfram Henkel, bei der Messung verstellt
 - Musik: Brahms und Beethoven, von der Software selbst gespielt
+- Landpartie: echte Aufnahmen von [Freesound](https://freesound.org), frei nach CC0, Nummern 352870, 387426, 418102, 425241, 428146, 443322,
+  466795, 506675, 529573, 721620, 734533, 810908, 842313 und 851186
+- Der „Traktor“ darin: [Tank Moving sfx](https://pixabay.com/de/sound-effects/film-spezialeffekte-tank-moving-sfx-319878/) von Kave_msri, bearbeitet, nach der
+  [Pixabay-Inhaltslizenz](https://pixabay.com/en/service/license/). Sie erlaubt nicht, die Aufnahme einzeln weiterzugeben
 
 FRITZ!Box ist eine Marke von FRITZ! (früher AVM). Dieses Projekt steht in keiner Verbindung zum Hersteller.
 

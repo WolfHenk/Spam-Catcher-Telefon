@@ -17,23 +17,30 @@ def befehl(c, p="", ctrl=14445):
     b = json.dumps({"command": c, "params": p}).encode()
     with socket.create_connection(("127.0.0.1", ctrl), 3) as s: s.sendall(b"%d:%s," % (len(b), b)); time.sleep(.15)
 MUSEUM = os.path.exists("/proc/asound/SpamCatcher")      # nur mit virtueller Soundkarte: modprobe snd-aloop id=SpamCatcher pcm_substreams=4 index=-2
-ziel = d / "nas" / "mitschnitte"; (d / "nas").mkdir(mode=0o500); (d / "conf").write_text(f"# Test\nFRITZBOX=127.0.0.1:15099\nBENUTZERNAME=spam.falle\nKENNWORT=geheim%7!\nMITSCHNITT=Ja\nMITSCHNITT_ORDNER={ziel}\n" + ("ZEITANSAGE_MUSEUM=ja\nTELEFON_FLATRATE=ja\n" if MUSEUM else ""))
+ziel = d / "nas" / "mitschnitte"; (d / "nas").mkdir(mode=0o500); (d / "conf").write_text(f"# Test\nFRITZBOX=127.0.0.1:15099\nBENUTZERNAME=spam.falle\nKENNWORT=geheim%7!\nMITSCHNITT=Ja\nMESSPROTOKOLL=ja\nMESSPROTOKOLL_ORDNER={ziel}\nMITSCHNITT_ORDNER={ziel}\n" + ("ZEITANSAGE_MUSEUM=ja\nTELEFON_FLATRATE=ja\n" if MUSEUM else ""))
 umg = {**os.environ, "SPAM_CATCHER_CONF": str(d / "conf"), "RUNTIME_DIRECTORY": str(d / "run"), "STATE_DIRECTORY": str(d / "stand"), "SPAM_CATCHER_CTRL": "14444", "SPAM_CATCHER_ZEIT": "sip:zeit@127.0.0.1:15080", "SPAM_CATCHER_EXTRA2": "sip_listen 127.0.0.1:15090\ndns_server 127.0.0.1:53\nnet_af ipv4", "SPAM_CATCHER_EXTRA": "sip_listen 127.0.0.1:15060\ndns_server 127.0.0.1:53\nnet_af ipv4"}
 (d / "run").mkdir(); (d / "stand").mkdir(); P = []; log = open(d / "log", "w+")
 try:
     P.append(subprocess.Popen([sys.executable, "-u", "-B", str(prog / "start.py")], env=umg, stdout=log, stderr=log)); time.sleep(4)
-    o = d / "anrufer"; o.mkdir(); c = (d / "run/telefon/config").read_text(); c = re.sub(r"(?m)^(module sndfile|snd_path|audio_source|ctrl_tcp_listen|sip_listen).*\n", "", c)
-    with wave.open(str(d / "ton.wav"), "wb") as w: w.setparams((1, 2, 8000, 0, "NONE", "")); w.writeframes(array.array("h", (int(6000 * math.sin(2 * math.pi * 2000 * i / 8000)) for i in range(8000 * 120))).tobytes())
-    (o / "config").write_text(c + f"audio_source aufile,{d}/ton.wav\nctrl_tcp_listen 127.0.0.1:14445\nsip_listen 127.0.0.1:15070\n"); (o / "accounts").write_text("<sip:0301234567@127.0.0.1:15070>;regint=0\n"); (o / "contacts").write_text("")
+    o = d / "anrufer"; o.mkdir(); c = (d / "run/telefon/config").read_text(); c = re.sub(r"(?m)^(module sndfile|snd_path|audio_source|audio_player|ctrl_tcp_listen|sip_listen).*\n", "", c)
+    with wave.open(str(d / "ton.wav"), "wb") as w:
+        w.setparams((1, 2, 8000, 0, "NONE", ""))
+        x = [int(6000 * math.sin(2 * math.pi * 2000 * i / 8000)) for i in range(8000 * 120)]
+        for s, a, b in ((16.15, 697, 1209), (19.3, 697, 1336)):                             # Tasten 1 und 2 als Ton
+            x[int(s * 8000):int(s * 8000) + 1600] = [int(5000 * (math.sin(2 * math.pi * a * i / 8000) + math.sin(2 * math.pi * b * i / 8000))) if i < 880 else 0 for i in range(1600)]
+        w.writeframes(array.array("h", x).tobytes())
+    (o / "config").write_text(c + f"audio_player aubridge,nix\naudio_source aufile,{d}/ton.wav\nctrl_tcp_listen 127.0.0.1:14445\nsip_listen 127.0.0.1:15070\n"); (o / "accounts").write_text("<sip:0301234567@127.0.0.1:15070>;regint=0\n"); (o / "contacts").write_text("")
     P.append(subprocess.Popen(["baresip", "-f", str(o)], cwd=o, stdin=subprocess.DEVNULL, stdout=open(o / "log", "w"), stderr=subprocess.STDOUT)); time.sleep(2)
     if MUSEUM:                                                                            # nachgebautes Museum: hebt ab und spielt 1300 Hz
         z = d / "zeit"; z.mkdir()
         with wave.open(str(d / "museum.wav"), "wb") as w: w.setparams((1, 2, 8000, 0, "NONE", "")); w.writeframes(array.array("h", (int(9000 * math.sin(2 * math.pi * 1300 * i / 8000)) for i in range(8000 * 120))).tobytes())
-        (z / "config").write_text(c + f"audio_source aufile,{d}/museum.wav\nctrl_tcp_listen 127.0.0.1:14446\nsip_listen 127.0.0.1:15080\n"); (z / "accounts").write_text("<sip:zeit@127.0.0.1:15080>;regint=0;answermode=auto\n"); (z / "contacts").write_text("")
+        (z / "config").write_text(c + f"audio_player aubridge,nix\naudio_source aufile,{d}/museum.wav\nctrl_tcp_listen 127.0.0.1:14446\nsip_listen 127.0.0.1:15080\n"); (z / "accounts").write_text("<sip:zeit@127.0.0.1:15080>;regint=0;answermode=auto\n"); (z / "contacts").write_text("")
         P.append(subprocess.Popen(["baresip", "-f", str(z)], cwd=z, stdin=subprocess.DEVNULL, stdout=open(z / "log", "w"), stderr=subprocess.STDOUT)); time.sleep(2)
     for nr in (1, 2):
         befehl("dial", "sip:spam.falle@127.0.0.1:15060"); time.sleep(16)                  # Hinweis abwarten, dann Hauptmenue
-        for k in "12": befehl("sndcode", k); time.sleep(3)
+        for k in "12":                                                                    # 1. Anruf: Meldung und Ton zugleich, 2. Anruf: nur Ton
+            if nr == 1: befehl("sndcode", k)
+            time.sleep(3 if nr == 1 else 3.15)
         if MUSEUM and nr == 2:                                                             # haemmern bis zum Wiegenlied, dann Taste: Zeitansage
             for _ in range(4): [befehl("sndcode", "9") for _ in range(6)]; time.sleep(5)
             for _ in range(2): befehl("sndcode", "5"); time.sleep(6)
@@ -42,6 +49,7 @@ try:
 finally:
     for p in reversed(P): p.send_signal(signal.SIGTERM)
     ende = [p.wait(12) for p in P]
+gespeichert = [str(p) for p in (d / "run").rglob("*") if p.name == "ohr" and not p.is_fifo()]
 log.seek(0); t = log.read(); print(t); st = re.findall(r"Station (\w+)", t); mp3 = sorted(ziel.glob("*.mp3")); f = []
 if [x for x in st if x != "warte_taste"][:8] != ["mitschnitt", "haupt", "herr", "technik"] * 2: f.append(f"Stationen {st}")
 if gemeldet[:2] != [False, True] or "ANGEMELDET" not in t: f.append(f"Anmeldung {gemeldet}")
@@ -55,5 +63,8 @@ for m in mp3:
 if MUSEUM:
     m = max(g(1300, x[i:i + 4000]) for i in range(8000 * 30, len(x) - 4000, 8000)); print(f"Ton des Museums im zweiten Anruf: {m:.0f}"); f += [] if m > 1500 and "Zeitansage vom Museum" in t and "Museums getrennt" in t else ["Museum"]
 if (d / "run/telefon/accounts").stat().st_mode & 0o77: f.append("Kennwortdatei lesbar")
+if gespeichert or not (d / "run/telefon/ohr").is_fifo(): f.append("Ton des Anrufers wurde gespeichert")
+csvs = [p.read_text() for p in sorted(ziel.glob("*.csv"))]
+if len(csvs) != 2 or "Taste (ton);2" not in csvs[1] or "Station;technik" not in csvs[1] or csvs[0].count(";Taste") != 2 or csvs[1].count(";Taste") != (28 if MUSEUM else 2): f.append(f"Messprotokoll {csvs}")
 if ende[0]: f.append(f"Ende mit {ende[0]}")
 print("FEHLER " + "; ".join(f) if f else "OK: Anmeldung, zwei Anrufe, zwei Mitschnitte", d); sys.exit(bool(f))

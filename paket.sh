@@ -1,15 +1,15 @@
 #!/bin/sh
 # Baut spam-catcher-telefon_VERSION_all.deb. Braucht nur dpkg-deb.
 set -e
-cd "$(dirname "$0")"; V=0.2.0; N=spam-catcher-telefon; B=$(mktemp -d); trap 'rm -rf "$B"' EXIT; P=$B/$N
+cd "$(dirname "$0")"; V=0.3.0; N=spam-catcher-telefon; B=$(mktemp -d); trap 'rm -rf "$B"' EXIT; P=$B/$N
 (cd src && python3 -B menue.py && python3 -B test_ablauf.py)
 install -d $P/DEBIAN $P/usr/share/$N/ansagen $P/usr/share/doc/$N $P/etc/$N $P/usr/lib/systemd/system
-install -m644 src/start.py src/steuerung.py src/menue.py $P/usr/share/$N/
+install -m644 src/start.py src/steuerung.py src/menue.py src/toene.py $P/usr/share/$N/
 install -m755 src/soundkarte $P/usr/share/$N/
 install -m644 src/ansagen/*.wav src/ansagen/dauer.json $P/usr/share/$N/ansagen/
 install -m644 src/spam-catcher.conf $P/etc/$N/; install -m644 src/$N.service $P/usr/lib/systemd/system/
 install -m644 README.md $P/usr/share/doc/$N/README.md; install -m644 LICENSE $P/usr/share/doc/$N/copyright
-printf '%s (%s) stable; urgency=low\n\n  * Zeitansage wahlweise aus dem Telefonmuseum Bochum, nur mit bestätigter Flatrate.\n  * Neu: der Fernmeldestörungsdienst.\n  * Deutlichere Warnung zur Rufnummer, Ansage für Verwandte ohne alte E-Mail-Adresse.\n\n -- Wolfram Henkel <53425543+WolfHenk@users.noreply.github.com>  %s\n' $N $V "$(LC_ALL=C date -R)" | gzip -9n > $P/usr/share/doc/$N/changelog.gz
+printf '%s (%s) stable; urgency=low\n\n  * Tasten werden auch am Ton erkannt: Bei manchen Anrufern meldet die FRITZ!Box nur die erste Taste (ab Debian 13).\n  * Ansagen neu gesprochen, kurze Sätze sind besser zu verstehen.\n  * Eigene Ansagen in /etc/spam-catcher-telefon/ansagen ersetzen die mitgelieferten.\n  * Messprotokoll: auf Wunsch eine CSV-Datei je Gespräch, ohne Ton.\n  * Der Spaziergang führt jetzt durch echte Natur.\n  * Leitungsstörungen liegen mindestens fünf Minuten auseinander.\n\n -- Wolfram Henkel <53425543+WolfHenk@users.noreply.github.com>  %s\n' $N $V "$(LC_ALL=C date -R)" | gzip -9n > $P/usr/share/doc/$N/changelog.gz
 echo /etc/$N/spam-catcher.conf > $P/DEBIAN/conffiles
 cat > $P/DEBIAN/control <<C
 Package: $N
