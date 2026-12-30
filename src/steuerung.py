@@ -29,6 +29,7 @@ class Ablauf:
         if n == M.START: self.weg = []
         if n == "zeit_gut": self.tiefe = 0
         if "danach" not in s: self.haltepunkt = n
+        if self.station in M.OHNE_STOERUNG and n not in M.OHNE_STOERUNG: self.geplant = sorted((max(x, t + M.STOERUNG_NACHRUHE), m) for x, m in self.geplant)
         self.station = n; log.info("Station %s", n)
         d = self.spielen(n)
         self.wann = t + d + (0 if "danach" in s else s.get("frist", M.FRIST))

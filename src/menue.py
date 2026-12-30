@@ -25,7 +25,8 @@ OHNE_ZUFALL = {"haupt", "verwandt"}   # hier wird immer richtig verbunden
 # Leitungsstoerungen: jede hoechstens EINMAL je Anruf. (Anteil der Anrufe, fruehestens, spaetestens in s nach Beginn)
 STOERUNGEN = {"messung": (1.0, 240, 480), "fehlverbindung": (1.0, 240, 480), "stoerungsdienst": (1.0, 240, 480)}
 STOERUNG_ABSTAND, STOERUNG_STREUUNG = 300, 180   # s Ruhe zwischen zwei Stoerungen, dazu bis zu so viele s nach Zufall
-OHNE_STOERUNG = {"morse_ja", "landpartie", "verwandt", "verwandt_ernst", "ende_zeit", "mitschnitt"}
+STOERUNG_NACHRUHE = 40                          # s Ruhe nach einer Station, die nicht gestoert werden darf
+OHNE_STOERUNG = {"morse_ja", "landpartie", "erfrischt", "verwandt", "verwandt_ernst", "ende_zeit", "mitschnitt"}
 VORWEG = None              # Station vor dem Hauptmenue; start.py setzt hier "mitschnitt", wenn aufgezeichnet und darauf hingewiesen wird
 ZEIT_NUMMER = "023433881838"   # Telefonmuseum Telekom-Historik e.V., Bochum; nur mit ZEITANSAGE_MUSEUM=ja und TELEFON_FLATRATE=ja
 START, UNBELEGT, STILLE, ENDE = "haupt", "warte_taste", "warte_still", "ende_zeit"

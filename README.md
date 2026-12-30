@@ -1,8 +1,8 @@
 # Spam-Catcher-Telefon
 
-**Ein Telefon, das Werbeanrufer beschäftigt, damit du es nicht musst** · Version 0.3.0
+**Ein Telefon, das Werbeanrufer beschäftigt, damit du es nicht musst** · Version 0.3.1
 
-**⬇️ [Paket 0.3.0 direkt herunterladen](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.3.0/releases/spam-catcher-telefon_0.3.0_all.deb)** · [Prüfsumme](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.3.0/releases/spam-catcher-telefon_0.3.0_all.deb.sha256)
+**⬇️ [Paket 0.3.1 direkt herunterladen](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.3.1/releases/spam-catcher-telefon_0.3.1_all.deb)** · [Prüfsumme](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.3.1/releases/spam-catcher-telefon_0.3.1_all.deb.sha256)
 
 Zum fünften Mal hat heute dein Telefon geklingelt, und wieder war es nur irgendjemand, der dir irgendwelchen Scheiß
 verkaufen wollte. Ist dir das auch schon passiert? Genau dafür haben wir das Spam-Catcher-Telefon entwickelt.
@@ -16,22 +16,47 @@ oder einem anderen Rechner mit Debian oder Ubuntu und braucht weder Internetdien
 
 | | |
 |---|---|
-| Version | 0.3.0 |
+| Version | 0.3.1 |
 | Läuft auf | Debian ab 12, Ubuntu ab 24.04, Raspberry Pi OS ab 12 |
 | Geprüft mit | Debian 13 auf einem ARM-Rechner (32 Bit) mit nachgebauter FRITZ!Box, die Tonerkennung zusätzlich mit Aufnahmen echter Anrufe. Version 0.2.0 auch auf ARM mit 64 Bit, Version 0.1.0 auf Debian 12 und Ubuntu 24.04 (PC). Echter Raspberry noch ungeprüft |
 | Braucht | FRITZ!Box mit IP-Telefon-Funktion, etwa 40 MB Platz |
 | Lizenz | [Spam-Catcher-Telefon-Lizenz 1.1](LICENSE), kostenlos, auch gewerblich |
 
-## WARNUNG: Diese Telefonnummer ist danach hinüber
+## Zwei Betriebsarten
 
-**Jeder Anruf auf der Nummer, die du dem Spam-Catcher-Telefon gibst, läuft ins Leere.** Es klingelt nirgends, niemand geht
-ran, niemand wird benachrichtigt. Egal, wer anruft: Er landet im Labyrinth.
+Überleg dir zuerst, wer ins Labyrinth soll. Davon hängt ab, wie du die FRITZ!Box einstellst.
 
-- Nimm nur eine Nummer, die ausschließlich von Werbeanrufern benutzt wird, und sag allen anderen vorher deine neue Nummer.
+![Betriebsart 1: Jeder Anrufer der verseuchten Nummer landet im Labyrinth. Betriebsart 2: Nur wer im Spam-Telefonbuch steht, landet im Labyrinth, bei allen anderen klingelt dein Telefon](bilder/betriebsarten.svg)
+
+### Betriebsart 1: Die spamverseuchte Nummer
+
+Du hast eine Rufnummer, auf der fast nur noch Werbeanrufer anrufen. Die bekommt das Labyrinth ganz. Ab da gehört sie den
+Spammern. Vielleicht kannst du sie nach zwei oder drei Jahren wieder normal benutzen, wenn sich herumgesprochen hat, dass dort
+nur Unsinn zu hören ist. Versprechen können wir das nicht.
+
+**WARNUNG: Jeder Anruf auf dieser Nummer läuft ins Leere.** Es klingelt nirgends, niemand geht ran, niemand wird
+benachrichtigt. Egal, wer anruft: Er landet im Labyrinth.
+
+- Sag allen, die dich wirklich erreichen sollen, vorher deine neue Nummer.
 - **Niemals** eine Nummer nehmen, unter der dich Ärzte, Pflegedienst, Schule, Kindergarten oder ein Hausnotruf erreichen
   müssen. Es gibt zwar einen Menüpunkt für Lehrkräfte, aber auch der führt nur im Kreis.
 - Für Verwandte mit einer uralten Nummer gibt es im Hauptmenü die Taste 4. Sie werden nicht gequält, sondern gebeten, sich auf
   einem anderen Weg zu melden. Mehr passiert auch da nicht.
+
+### Betriebsart 2: Nur die Sperrliste
+
+Die sanfte Art, zum Beispiel für die Oma, die ihre Nummer seit vierzig Jahren hat. Die Nummer bleibt, wie sie ist. Ins Labyrinth
+kommt nur, wer im Telefonbuch mit den Sperrnummern steht. Bei allen anderen klingelt ganz normal das Telefon.
+
+**Noch nicht erprobt:** Die einzelnen Schritte stehen so in den Anleitungen der FRITZ!Box, im Ganzen hat diese Betriebsart bei uns
+noch niemand ausprobiert. Mach nach dem Einrichten unbedingt die beiden Probeanrufe unten. Ob es geklappt hat oder nicht,
+schreib es bitte in ein [Issue](https://github.com/WolfHenk/Spam-Catcher-Telefon/issues), aber ohne deine Rufnummern.
+
+- Ein neuer Werbeanrufer kommt beim ersten Mal noch durch. Danach trägst du ihn in die Liste ein.
+- Wer seine Nummer unterdrückt oder ständig wechselt, wird nicht erkannt.
+- Prüf die Liste gut: Arzt, Pflegedienst, Familie oder Hausnotruf dürfen **nie** hineingeraten.
+
+Beides zugleich geht auch: eine verseuchte Nummer ganz und dazu die Sperrliste für alle anderen Nummern.
 
 ## Was du brauchst
 
@@ -44,12 +69,18 @@ Schließ den Rechner am besten mit einem **Netzwerkkabel** an und nicht über WL
 ## Installieren
 
 1. In der FRITZ!Box unter „Telefonie“, „Telefoniegeräte“ ein neues Gerät einrichten: „Telefon“, dann „LAN/WLAN (IP-Telefon)“.
-   Benutzername und Kennwort vergeben und merken. Als Rufnummer für ankommende Anrufe **nur** die Spam-Nummer auswählen.
+   Benutzername und Kennwort vergeben und merken. Als Rufnummer für ankommende Anrufe **nur** auswählen:
+   - Betriebsart 1: die spamverseuchte Nummer
+   - Betriebsart 2: eine freie Nummer, die du sonst nicht benutzt und niemandem gegeben hast. Sie ist nur der Eingang für die
+     Umleitung. **Nicht** deine normale Nummer nehmen, sonst landen alle im Labyrinth
+
+   ![Betriebsart 1: nur die verseuchte Nummer ankreuzen. Betriebsart 2: nur die freie Nummer ankreuzen](bilder/rufnummern.svg)
+
 2. Alle anderen Telefone und den Anrufbeantworter von dieser Rufnummer abmelden, sonst klingelt es dort mit.
 3. Das Paket herunterladen (Link oben) und im selben Ordner installieren:
 
    ```
-   sudo apt install ./spam-catcher-telefon_0.3.0_all.deb
+   sudo apt install ./spam-catcher-telefon_0.3.1_all.deb
    ```
 4. Benutzername und Kennwort in die Einstelldatei eintragen:
 
@@ -69,25 +100,28 @@ Schließ den Rechner am besten mit einem **Netzwerkkabel** an und nicht über WL
 Empfehlung: In der FRITZ!Box für dieses Telefon alle abgehenden Gespräche sperren. Es braucht keine (sofern die echte
 Zeitansage nicht verwendet wird, siehe unten).
 
-## Gesperrte Nummern gleich mit ins Labyrinth schicken
+## Betriebsart 2 einrichten: Gesperrte Nummern ins Labyrinth schicken
 
 Viele haben in der FRITZ!Box schon ein Telefonbuch mit Sperrnummern. Diese Anrufer müssen nicht abgewiesen werden. Sie können
 **alle** im Labyrinth landen, egal, welche deiner Rufnummern sie wählen:
 
-1. **Sperre aufheben:** Unter „Telefonie“, „Rufbehandlung“, „Rufsperren“ die Sperre für dieses Telefonbuch löschen. Gesperrte
-   Anrufe weist die FRITZ!Box sonst ab, bevor sie umgeleitet werden können. Das Telefonbuch selbst bleibt erhalten.
+1. **Sperre aufheben:** Unter „Telefonie“, „Rufbehandlung“, „Rufsperren“ die Sperre für dieses Telefonbuch löschen. Sonst
+   kann es sein, dass die FRITZ!Box den Anruf abweist, statt ihn umzuleiten. Das Telefonbuch selbst bleibt erhalten.
 2. **Umleitung anlegen:** Unter „Telefonie“, „Rufbehandlung“, „Rufumleitung“ auf „Neue Rufumleitung“ gehen und einstellen:
    - „Anrufe von“: „Gesamtes Telefonbuch“, darunter dein Telefonbuch mit den Sperrnummern und „an alle Rufnummern“
    - „an Telefon“: das Spam-Catcher-Telefon, hier heißt es „Labyrinth“
    - Art der Umleitung: sofort
-3. **Ausprobieren:** Deine Handynummer in das Sperr-Telefonbuch eintragen und eine deiner normalen Nummern anrufen. Danach
-   wieder herausnehmen, sonst kommst du selbst nicht mehr durch.
+3. **Ausprobieren, beide Richtungen:**
+   - Deine Handynummer in das Sperr-Telefonbuch eintragen und deine normale Nummer anrufen. Das Labyrinth muss sich melden, und
+     dein Telefon darf nicht klingeln.
+   - Die Handynummer **wieder herausnehmen** und noch einmal anrufen. Jetzt muss ganz normal dein Telefon klingeln.
 
 ![Neue Rufumleitung in der FRITZ!Box: Anrufe von allen Nummern der Sperrliste gehen an das Telefon Labyrinth](bilder/rufumleitung.png)
 
 Gut zu wissen:
 
 - Nimm als Ziel das **Telefon** und nicht die Rufnummer. So bleibt der Anruf im Haus, kostet nichts und belegt keine zweite Leitung.
+- Leite das ganze Telefonbuch um und nicht jede Nummer einzeln. Die FRITZ!Box erlaubt zusammen höchstens 32 Umleitungen und Sperren.
 - Taucht deine Sperrliste in der Auswahl nicht auf, leg ein eigenes Telefonbuch an, zum Beispiel „Spam“, und übernimm die Nummern dorthin.
 - Das Labyrinth nimmt immer nur einen Anrufer gleichzeitig an. Der nächste hört besetzt.
 
