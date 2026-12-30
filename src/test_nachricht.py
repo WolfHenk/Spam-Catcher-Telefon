@@ -27,13 +27,21 @@ if rest: f.append(f"uebrig geblieben {rest}")
 if "010203" in t or "GEHEIME DURCHWAHL" not in t: f.append("Durchwahl nicht erkannt oder verraten")
 r = (d / "anrufer/log").read_text(errors="replace"); print("Weitergabe:", *re.findall(r"(?m)^(?:Refer-To|Referred-By):.*", r)[:2], "| Neuer Anruf:", *re.findall("INVITE sip:[*]+610[^ ]*", r)[:1])
 if "Referred-By: <sip:spam.falle@" not in r or "INVITE sip:**610@" not in r: f.append("Weitergabe")
+kurz = ["an" if x == "/x.exe?r=GetObject(%22A%20B%22).State(true)" else "aus" if x == "/aus?geheim=1" else x for x in gerufen]; print("Webhook:", *kurz)
+if kurz != ["aus", "an", "an", "aus", "an", "aus", "an", "aus"] or "geheim=1" in t: f.append("Webhook")
 if "Traceback" in t: f.append("Traceback")
 print("FEHLER " + "; ".join(f) if f else "OK: zwei Nachrichten", d); sys.exit(bool(f))
 '''
-t = t.replace("MITSCHNITT=Ja", "MITSCHNITT=nein\\nDURCHWAHL=ja\\nDURCHWAHL_CODE=010203\\nDURCHWAHL_ZIEL=**610\\nNACHRICHTEN=ja\\nNACHRICHTEN_ORDNER={d}/nachrichten").replace("MESSPROTOKOLL=ja", "MESSPROTOKOLL=nein").replace("range(8000 * 120)", "range(8000 * 240)")
+t = t.replace("MITSCHNITT=Ja", "MITSCHNITT=nein\\nWEBHOOK_BEGINN=http://127.0.0.1:15055/x.exe?r=GetObject(\\\"A B\\\").State(true)\\nWEBHOOK_ENDE=http://127.0.0.1:15055/aus?geheim=1\\nDURCHWAHL=ja\\nDURCHWAHL_CODE=010203\\nDURCHWAHL_ZIEL=**610\\nNACHRICHTEN=ja\\nNACHRICHTEN_ORDNER={d}/nachrichten").replace("MESSPROTOKOLL=ja", "MESSPROTOKOLL=nein").replace("range(8000 * 120)", "range(8000 * 240)")
 t = "\n".join(z for z in t.split("\n") if "for s, a, b in" not in z and "x[int(s * 8000)" not in z).replace("MUSEUM = os.path.exists", "MUSEUM = False and os.path.exists")
 t = t.replace('["baresip", "-f", str(o)]', '["baresip", "-s", "-f", str(o)]')
 z = '        if not t.startswith("REGISTER"): continue\n'; assert z in t
 t = t.replace(z, '''        if t.startswith("INVITE"): s.sendto(("SIP/2.0 486 Busy Here\\r\\n" + "".join(z + "\\r\\n" for z in t.split("\\r\\n") if re.match(r"(Via|From|Call-ID|CSeq):", z, re.I)) + re.search(r"(?m)^To:.*$", t)[0].strip() + ";tag=box\\r\\nContent-Length: 0\\r\\n\\r\\n").encode(), von)
 ''' + z)
+import http.server, threading
+gerufen = []
+class H(http.server.BaseHTTPRequestHandler):                                   # nachgebaute Steckdose, der zweite Aufruf misslingt
+    def do_GET(self): gerufen.append(self.path); self.send_response(500 if len(gerufen) == 2 else 200); self.end_headers()
+    def log_message(self, *x): pass
+threading.Thread(target=http.server.HTTPServer(("127.0.0.1", 15055), H).serve_forever, daemon=True).start()
 exec(compile(t, str(q), "exec"))

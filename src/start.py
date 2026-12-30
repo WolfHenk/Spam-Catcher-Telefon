@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Spam-Catcher-Telefon - Start. Liest die Einstelldatei, startet baresip als IP-Telefon und haengt die Steuerung daran.
 Mitschnitt: baresip schreibt beide Richtungen als WAV, nach dem Gespraech mischt sox daraus eine MP3-Datei."""
-import asyncio, csv, datetime, glob, json, logging, os, pathlib, re, shutil, signal, subprocess, sys, time, wave, zoneinfo
+import asyncio, csv, datetime, glob, json, logging, os, pathlib, re, shutil, signal, subprocess, sys, time, urllib.parse, urllib.request, wave, zoneinfo
 import menue as M
 from steuerung import Betrieb
 log = logging.getLogger("spam-catcher"); HIER = pathlib.Path(__file__).resolve().parent
@@ -10,7 +10,7 @@ VORGABE = {"FRITZBOX": "fritz.box", "BENUTZERNAME": "", "KENNWORT": "", "MAX_MIN
     "ZEITANSAGE_MUSEUM": "nein", "TELEFON_FLATRATE": "nein",
     "MITSCHNITT": "nein", "MITSCHNITT_HINWEIS": "ja", "MITSCHNITT_ORDNER": "/var/lib/spam-catcher-telefon/mitschnitte",
     "MESSPROTOKOLL": "nein", "MESSPROTOKOLL_ORDNER": "/var/lib/spam-catcher-telefon/messprotokolle",
-    "DURCHWAHL": "nein", "DURCHWAHL_CODE": "", "DURCHWAHL_ZIEL": "", "NACHRICHTEN": "nein", "NACHRICHTEN_ORDNER": "/var/lib/spam-catcher-telefon/nachrichten"}
+    "DURCHWAHL": "nein", "DURCHWAHL_CODE": "", "DURCHWAHL_ZIEL": "", "WEBHOOK_BEGINN": "", "WEBHOOK_ENDE": "", "NACHRICHTEN": "nein", "NACHRICHTEN_ORDNER": "/var/lib/spam-catcher-telefon/nachrichten"}
 def halt(text): log.error("NICHT GESTARTET: %s", text); sys.exit(78)      # 78: Einstellung falsch, systemd startet dann nicht neu
 def einstellungen(pfad):
     e = dict(VORGABE)
@@ -34,6 +34,8 @@ def einstellungen(pfad):
         e[k] = int(e[k])
     if e["DURCHWAHL"] and not re.fullmatch(r"[0-9]{6,12}", e["DURCHWAHL_CODE"]): halt("DURCHWAHL_CODE: bitte 6 bis 12 Ziffern")
     if e["DURCHWAHL"] and not re.fullmatch(r"\*\*[0-9]{1,3}", e["DURCHWAHL_ZIEL"]): halt("DURCHWAHL_ZIEL: bitte die interne Nummer eines Telefons an der FRITZ!Box, zum Beispiel **610")
+    for k in ("WEBHOOK_BEGINN", "WEBHOOK_ENDE"):
+        if e[k] and not re.fullmatch(r"https?://[^\s/]+(/.*)?", e[k]): halt(f"{k}: bitte eine Adresse, die mit http:// oder https:// beginnt")
     if e["ZEITANSAGE_MUSEUM"] and not e["TELEFON_FLATRATE"]: halt("ZEITANSAGE_MUSEUM=ja ruft bei jedem Wiegenlied in Bochum an. Das geht nur mit Flatrate ins Festnetz, bitte mit TELEFON_FLATRATE=ja bestaetigen")
     return e
 
@@ -91,6 +93,29 @@ def nachricht(warten, ziel, anrufer, art, teile):
     if p.returncode: log.error("Nachricht: sox meldet %s, die Aufnahme bleibt als WAV", p.stderr.strip()); mp3.unlink(missing_ok=True); roh.rename(warten / (name + ".wav"))
     else: roh.unlink()
     for endung in (".mp3", ".wav"): abliefern(warten, ziel, endung, "Nachricht")
+
+class Webhook:
+    """Ruft bei Gespraechsbeginn und -ende je eine Adresse auf. Laeuft nebenher, das Gespraech wartet nie darauf.
+    Es zaehlt immer nur der letzte Zustand; klappt ein Aufruf nicht, wird er wiederholt, bis er gelingt oder ein neuer Zustand kommt."""
+    PAUSEN = (0, 2, 5, 15, 30, 60)
+    def __init__(self, beginn, ende): self.url = {True: beginn, False: ende}; self.an = False; self.neu, self.fertig = asyncio.Event(), asyncio.Event(); self.neu.set()
+    def setzen(self, an): self.an = an; self.fertig.clear(); self.neu.set()
+    def rufen(self, url):
+        """Leer = alles gut, sonst der Fehler. Die Adresse selbst kommt nie ins Protokoll, sie kann ein Kennwort enthalten."""
+        try:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(urllib.parse.quote(url, safe="%/:?=&+,;@()[]!$'*~#"), timeout=5) as r: r.read(4096); return ""
+        except Exception as f: return f"HTTP {f.code}" if hasattr(f, "code") else type(getattr(f, "reason", f)).__name__
+    async def laufen(self):
+        while True:
+            await self.neu.wait(); self.neu.clear(); an = self.an; was = "Beginn" if an else "Ende"
+            for nr, pause in enumerate(self.PAUSEN if self.url[an] else (), 1):
+                if pause:
+                    try: await asyncio.wait_for(self.neu.wait(), pause); break       # neuer Zustand, der alte ist hinfaellig
+                    except asyncio.TimeoutError: pass
+                fehler = await asyncio.to_thread(self.rufen, self.url[an])
+                if not fehler: log.info("Webhook %s: ausgefuehrt", was); break
+                log.warning("Webhook %s: %s, Versuch %d von %d", was, fehler, nr, len(self.PAUSEN))
+            if not self.neu.is_set(): self.fertig.set()
 
 def telefon_einrichten(o, e, roh, ctrl, museum=None):
     """museum: None = ohne, False = Haupttelefon mit virtueller Soundkarte, True = zweites Telefon, das nur beim Museum anruft"""
@@ -155,12 +180,16 @@ async def main():
     durchwahl = (e["DURCHWAHL_CODE"], f"sip:{e['DURCHWAHL_ZIEL']}@{e['FRITZBOX']};user=phone\r\nReferred-By: <sip:{e['BENUTZERNAME']}@{e['FRITZBOX']}>") if e["DURCHWAHL"] else None
     if durchwahl and durchwahl[0] == "123458": log.warning("DURCHWAHL_CODE ist noch die mitgelieferte Beispielzahl, die kennt jeder. Bitte aendern")
     log.info("Geheime Durchwahl %s", f"eingerichtet, Ziel {e['DURCHWAHL_ZIEL']}" if durchwahl else "aus")
+    hook = Webhook(e["WEBHOOK_BEGINN"], e["WEBHOOK_ENDE"]) if e["WEBHOOK_BEGINN"] or e["WEBHOOK_ENDE"] else None      # meldet beim Start einmal "Ende"
+    log.info("Webhook %s", "eingerichtet" if hook else "aus")
     def sichern(*x): j = asyncio.ensure_future(asyncio.to_thread(nachricht, stand / "nachrichten-wartend", pathlib.Path(e["NACHRICHTEN_ORDNER"]), *x)); jobs.add(j); j.add_done_callback(jobs.discard)
     def danach(anrufer, beginn, zeilen):
+        if hook: hook.setzen(False)
         x = [mit.fertig(anrufer, beginn)] if mit else []
         if e["MESSPROTOKOLL"]: x.append(asyncio.to_thread(messprotokoll, stand / "messprotokoll-wartend", pathlib.Path(e["MESSPROTOKOLL_ORDNER"]), anrufer, beginn, zeilen))
         for y in x: j = asyncio.ensure_future(y); jobs.add(j); j.add_done_callback(jobs.discard)
-    b = Betrieb(ansagen(lauf / "ansagen"), lauf, ("127.0.0.1", ctrl), danach, museum, ohr, sichern if an else None, durchwahl)
+    b = Betrieb(ansagen(lauf / "ansagen"), lauf, ("127.0.0.1", ctrl), danach, museum, ohr, sichern if an else None, durchwahl, hook and (lambda: hook.setzen(True)))
+    if hook: melder = asyncio.create_task(hook.laufen())
     with open(lauf / "telefon" / "protokoll", "w") as aus: tel = await asyncio.create_subprocess_exec("baresip", "-f", str(lauf / "telefon"), cwd=lauf, stdin=asyncio.subprocess.DEVNULL, stdout=aus, stderr=aus)
     schluss = asyncio.Event(); [asyncio.get_running_loop().add_signal_handler(s, schluss.set) for s in (signal.SIGTERM, signal.SIGINT)]
     laeuft = [asyncio.ensure_future(x) for x in (b.laufen(), tel.wait(), schluss.wait())]
@@ -170,6 +199,11 @@ async def main():
         tel.send_signal(signal.SIGINT)                                         # meldet sich bei der FRITZ!Box ab
         try: await asyncio.wait_for(tel.wait(), 5)
         except asyncio.TimeoutError: tel.kill()
+    if hook:                                                                   # nie eingeschaltet zuruecklassen
+        hook.setzen(False)
+        try: await asyncio.wait_for(hook.fertig.wait(), 12)
+        except asyncio.TimeoutError: log.error("Webhook Ende: beim Beenden nicht gelungen")
+        melder.cancel()
     if jobs: await asyncio.wait(jobs, timeout=60)
     if not schluss.is_set(): log.error("baresip oder Steuerung unerwartet beendet"); os._exit(1)
     [j.cancel() for j in laeuft]

@@ -1,8 +1,8 @@
 # Spam-Catcher-Telefon
 
-**Ein Telefon, das Werbeanrufer beschäftigt, damit du es nicht musst** · Version 0.4.0
+**Ein Telefon, das Werbeanrufer beschäftigt, damit du es nicht musst** · Version 0.5.0
 
-**⬇️ [Paket 0.4.0 direkt herunterladen](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.4.0/releases/spam-catcher-telefon_0.4.0_all.deb)** · [Prüfsumme](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.4.0/releases/spam-catcher-telefon_0.4.0_all.deb.sha256)
+**⬇️ [Paket 0.5.0 direkt herunterladen](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.5.0/releases/spam-catcher-telefon_0.5.0_all.deb)** · [Prüfsumme](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.5.0/releases/spam-catcher-telefon_0.5.0_all.deb.sha256)
 
 Zum fünften Mal hat heute dein Telefon geklingelt, und wieder war es nur irgendjemand, der dir irgendwelchen Scheiß
 verkaufen wollte. Ist dir das auch schon passiert? Genau dafür haben wir das Spam-Catcher-Telefon entwickelt.
@@ -16,7 +16,7 @@ oder einem anderen Rechner mit Debian oder Ubuntu und braucht weder Internetdien
 
 | | |
 |---|---|
-| Version | 0.4.0 |
+| Version | 0.5.0 |
 | Läuft auf | Debian ab 12, Ubuntu ab 24.04, Raspberry Pi OS ab 12 |
 | Geprüft mit | Debian 13 auf einem ARM-Rechner (32 Bit) mit nachgebauter FRITZ!Box, dazu echte Anrufe an einer FRITZ!Box 7590. Version 0.2.0 auch auf ARM mit 64 Bit, Version 0.1.0 auf Debian 12 und Ubuntu 24.04 (PC). Echter Raspberry noch ungeprüft |
 | Braucht | FRITZ!Box mit IP-Telefon-Funktion, etwa 40 MB Platz |
@@ -81,7 +81,7 @@ Schließ den Rechner am besten mit einem **Netzwerkkabel** an und nicht über WL
 3. Das Paket herunterladen (Link oben) und im selben Ordner installieren:
 
    ```
-   sudo apt install ./spam-catcher-telefon_0.4.0_all.deb
+   sudo apt install ./spam-catcher-telefon_0.5.0_all.deb
    ```
 4. Benutzername und Kennwort in die Einstelldatei eintragen:
 
@@ -163,6 +163,7 @@ Alles steht in `/etc/spam-catcher-telefon/spam-catcher.conf`. Nach jeder Änderu
 | `DURCHWAHL` | Verwandte können sich mit einem echten Telefon verbinden lassen, siehe unten | nein |
 | `DURCHWAHL_CODE` | Geheimzahl dafür, die richtige Antwort auf die Familienfrage, 6 bis 12 Ziffern | `123458` |
 | `DURCHWAHL_ZIEL` | Internes Telefon an der FRITZ!Box, das dann klingelt | `**610` |
+| `WEBHOOK_BEGINN`, `WEBHOOK_ENDE` | Adressen, die bei Gesprächsbeginn und -ende aufgerufen werden, siehe unten | leer |
 
 Die Einstelldatei enthält das Kennwort und ist deshalb nur für root und den Dienst lesbar.
 
@@ -227,6 +228,30 @@ Mit `NACHRICHTEN=ja` wird an zwei Stellen wirklich aufgenommen:
 Aufgenommen wird nur nach der Ansage und dem Signalton, höchstens drei Minuten, bis zur Raute, zum Auflegen oder zu zehn Sekunden
 Stille. Jede Nachricht wird eine MP3-Datei mit Datum, Uhrzeit und Rufnummer im Namen, am Ende steht `_Verwandte` oder `_Nachricht`.
 Das sind personenbezogene Daten: anhören, erledigen, löschen, nicht herumreichen. Braucht Debian 13 oder Raspberry Pi OS 13.
+
+## Webhook: etwas schalten, solange jemand dran ist
+
+Leuchtet es rot, steckt gerade einer im Labyrinth: Das Spam-Catcher-Telefon kann bei Gesprächsbeginn und Gesprächsende je eine
+Webadresse aufrufen. Damit lässt sich alles schalten, was auf einen einfachen Aufruf (GET) hört, etwa eine Funksteckdose.
+
+Shelly der ersten Generation:
+
+```
+WEBHOOK_BEGINN=http://192.0.2.10/relay/0?turn=on&timer=3900
+WEBHOOK_ENDE=http://192.0.2.10/relay/0?turn=off
+```
+
+Homematic, hier wird in der CCU eine Systemvariable vom Typ Logikwert gesetzt, den Rest erledigt ein CCU-Programm:
+
+```
+WEBHOOK_BEGINN=http://ccu:8181/x.exe?r=dom.GetObject("Spamfaenger_aktiv").State(true)
+WEBHOOK_ENDE=http://ccu:8181/x.exe?r=dom.GetObject("Spamfaenger_aktiv").State(false)
+```
+
+Der Anrufer merkt davon nichts, auch wenn das Gerät nicht antwortet. Ein misslungener Aufruf wird bis zu fünfmal wiederholt. Beim
+Starten und Beenden des Dienstes wird vorsichtshalber `WEBHOOK_ENDE` aufgerufen. Fällt der Rechner mitten im Gespräch aus, kann er
+nicht mehr ausschalten, gib dem Gerät deshalb eine eigene Abschaltzeit von gut einer Stunde. Die CCU muss Aufrufe von diesem
+Rechner ohne Anmeldung erlauben.
 
 ## Mitschneiden
 

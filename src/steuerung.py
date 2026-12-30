@@ -103,10 +103,11 @@ def zeitansage(ordner, station, jetzt):
     return d, ziel
 
 class Betrieb:
-    def __init__(self, ordner, lauf, adresse=("127.0.0.1", 4444), danach=None, museum=None, ohr=None, nachricht=None, durchwahl=None):
+    def __init__(self, ordner, lauf, adresse=("127.0.0.1", 4444), danach=None, museum=None, ohr=None, nachricht=None, durchwahl=None, davor=None):
         """danach(anrufer, beginn, protokoll): wird nach jedem Gespraech aufgerufen. museum: Ordner des zweiten Telefons fuer die echte Zeitansage.
         ohr: Rohr (FIFO), in das baresip den Ton des Anrufers schreibt; daraus werden nur die Tastentoene gelesen."""
         self.ohr = ohr; self.tonwahl = Tonwahl(); self.vorher, self.offen = {}, []
+        self.davor = davor                                                     # davor(): Gespraech beginnt
         self.nachricht = nachricht; self.band = None; self.teile, self.letzte_aufnahme = [], b""      # nachricht(anrufer, art, teile): Nachricht speichern
         self.museum = museum; self.zeit = self.umschalten = None; self.live = self.aufschaltung = False
         self.ordner, self.lauf, self.adresse, self.danach = pathlib.Path(ordner), pathlib.Path(lauf), adresse, danach
@@ -241,6 +242,7 @@ class Betrieb:
         if ruf: log.warning("laufendes Gespraech uebernommen"); self.beginnen(ruf, t, z[2]); self.stellen()
     def beginnen(self, ruf, t, anrufer):
         self.aktiv, self.t0, self.uhr, self.anrufer = ruf, t, time.time(), anrufer; self.vorher, self.offen, self.tonwahl, self.protokoll = {}, [], Tonwahl(), []; self.band, self.teile, self.letzte_aufnahme, self.laut = None, [], b"", 0; log.info("Gespraech beginnt: %s", anrufer); self.ablauf.start(t)
+        if self.davor: self.davor()
     async def laufen(self):
         if self.ohr: self.rohr = os.open(self.ohr, os.O_RDWR | os.O_NONBLOCK); asyncio.get_running_loop().add_reader(self.rohr, self.horchen)      # RDWR: kein Warten auf die Gegenseite
         while True:
