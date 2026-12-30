@@ -156,8 +156,7 @@ Alles steht in `/etc/spam-catcher-telefon/spam-catcher.conf`. Nach jeder Änderu
 | `MITSCHNITT_HINWEIS` | Der Anrufer hört am Anfang, dass aufgezeichnet wird | ja |
 | `MITSCHNITT_ORDNER` | Wohin, auch ein eingebundenes NAS | `/var/lib/spam-catcher-telefon/mitschnitte` |
 | `MESSPROTOKOLL` | Zu jedem Gespräch eine CSV-Datei mit Stationen, Tasten und Zeiten, ohne Ton | nein |
-| `MESSPROTOKOLL_ORDNER` | Wohin, auch ein eingebundenes NAS | `/var/lib/spam-catcher-telefon/messprotokolle` |
-
+| `MESSPROTOKOLL_ORDNER` | Wohin, auch ein eingebundenes NAS | `/var/lib/spam-catcher-telefon/messprotokolle` 
 | `NACHRICHTEN` | Anrufer können eine echte Nachricht aufsprechen, siehe unten | nein |
 | `NACHRICHTEN_ORDNER` | Wohin, auch ein eingebundenes NAS | `/var/lib/spam-catcher-telefon/nachrichten` |
 | `DURCHWAHL` | Verwandte können sich mit einem echten Telefon verbinden lassen, siehe unten | nein |
