@@ -329,6 +329,6 @@ FRITZ!Box ist eine Marke von FRITZ! (früher AVM). Dieses Projekt steht in keine
 
 <sub>Kleingedrucktes: Ich wünsche mir, wohlgemerkt, ich wünsche es mir nur, dass mir Leute, die das Spam-Catcher-Telefon benutzen,
 ihre Labyrinth-Nummer verraten. Dann kann ich auch einmal anrufen und meinen Spaß haben. Das geht über ein
-[Issue](https://github.com/WolfHenk/Spam-Catcher-Telefon/issues), dort kann die Nummer allerdings jeder lesen.</sub>
+[Issue](https://github.com/WolfHenk/Spam-Catcher-Telefon/issues), dort kann die Nummer allerdings jeder lesen. Natürlich kann der geneigte User seine Nummer auch auf meinem Telefonanschluss hinterlassen: +49 6643 8718</sub>
 
-**Warnhinweis: Dieses System kann Spuren von Sarkasmus enthalten. Verwendung auf eigene Gefahr.**
+**Warnhinweis: Dieses System kann erhöhte Spuren von Sarkasmus ind Ironie enthalten. Verwendung auf eigene Gefahr. Es wird nicht für die geistige Unversehrtheit unschuldiger Anrufer oder Callcenter-Mitarbeiter:innen gehaftet.**
