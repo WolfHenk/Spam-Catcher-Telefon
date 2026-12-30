@@ -27,6 +27,88 @@ Erzeugt von `baum.py` aus `menue.py`, nicht von Hand ändern.
 
 - danach: **auflegen**
 
+## augenblick
+
+> Einen Augenblick noch, bitte legen Sie nicht auf.
+
+- danach: `nachricht_v`
+
+## nachricht_v
+
+> Sie können uns jetzt gleich eine Nachricht hinterlassen. Ihre Nachricht wird aufgezeichnet. Bitte sprechen Sie nach dem Ton, und drücken Sie zum Schluss die Raute. *[Musik/Ton: ton]*
+
+- danach: `aufnahme_v`
+
+## aufnahme_v
+
+> (jetzt wird aufgenommen)
+
+- danach: `nachricht_danke_v`
+- Ende mit Raute, nach 10 s Stille oder 180 s; war nichts zu hören → `nachricht_leer_v`
+
+## nachricht_danke_v
+
+> Vielen Dank, Ihre Nachricht wurde gespeichert, auf Wiederhören.
+
+- danach: **auflegen**
+
+## verbinden_frage
+
+> Einen Augenblick noch, bitte legen Sie nicht auf. Möchten Sie jetzt gleich persönlich mit uns verbunden werden, drücken Sie die Eins. Möchten Sie lieber eine Nachricht hinterlassen, drücken Sie die Zwei.
+
+- Taste 1 → `ludwig`
+- Taste 2 → `nachricht_v`
+- 10 s Stille → `nachricht_v`
+
+## verbinden_frage_nur
+
+> Einen Augenblick noch, bitte legen Sie nicht auf. Möchten Sie jetzt gleich persönlich mit uns verbunden werden, drücken Sie die Eins. Möchten Sie das nicht, drücken Sie die Zwei.
+
+- Taste 1 → `ludwig`
+- Taste 2 → `wiederhoeren`
+- 10 s Stille → `wiederhoeren`
+
+## ludwig
+
+> Dann geben Sie bitte jetzt ein, wann Uropa Ludwig zum ersten Mal Uroma Liesel seine Liebe gestanden hat. Bitte Tag, Monat und Jahr, jeweils mit zwei Ziffern.
+
+
+## falsch
+
+> Falsch, das war leider nicht die richtige Antwort.
+
+- danach: `ludwig`
+
+## falsch_ende
+
+> Das war leider wieder falsch. In unserer Familie kennt dieses Datum eigentlich jeder.
+
+- danach: **auflegen**
+
+## wiederhoeren
+
+> Vielen Dank für Ihren Anruf, auf Wiederhören.
+
+- danach: **auflegen**
+
+## durchstellen
+
+> Vielen Dank, einen Augenblick bitte, Sie werden jetzt wirklich verbunden.
+
+- danach: `durchstellen_fehler`
+
+## durchstellen_fehler
+
+> Leider ist gerade niemand erreichbar. Bitte versuchen Sie es später noch einmal.
+
+- danach: **auflegen**
+
+## nachricht_leer_v
+
+> Wir haben leider nichts gehört. Bitte melden Sie sich auf einem anderen Weg bei uns, auf Wiederhören.
+
+- danach: **auflegen**
+
 ## herr
 
 > Sie möchten den Hausherrn sprechen. Ist Ihr Anliegen privat, drücken Sie die Eins. Ist Ihr Anliegen technisch, drücken Sie die Zwei. Möchten Sie lieber eine schriftliche Nachricht hinterlassen, drücken Sie die Drei. Gehören Sie zum Lehrkörper der zu unterrichtenden minderjährigen Person, die in diesem Hause wohnt, drücken Sie die Vier.
@@ -274,6 +356,75 @@ Erzeugt von `baum.py` aus `menue.py`, nicht von Hand ändern.
 ## modem_weg
 
 > Wir bedauern sehr, dass Ihr Modem nicht geantwortet hat. Es muss jetzt mit der Sprache weitergehen.
+
+- danach: `sprache`
+
+## nachricht
+
+> Dann zeichnen wir Ihre Nachricht jetzt auf. Warten Sie bitte ein paar Sekunden, ich muss noch die Tonbandkassette wechseln. *[Musik/Ton: kassette]*
+
+- danach: `nachricht_jetzt`
+
+## nachricht_jetzt
+
+> So, das hätten wir. Bitte sprechen Sie jetzt, und drücken Sie zum Schluss die Raute. *[Musik/Ton: ton]*
+
+- danach: `aufnahme_1`
+
+## aufnahme_1
+
+> (jetzt wird aufgenommen)
+
+- danach: `bandsalat`
+- Ende mit Raute, nach 10 s Stille oder 20 s; war nichts zu hören → `nachricht_leer`
+
+## bandsalat
+
+> (nur Geräusch) *[Musik/Ton: bandsalat]*
+
+- danach: `bandstoerung`
+
+## bandstoerung
+
+> Halt, Moment bitte, wir haben eine technische Störung. Das Band hat sich leider im Gerät verheddert. Bitte sprechen Sie Ihre Nachricht erneut auf. *[Musik/Ton: ton]*
+
+- danach: `aufnahme_2`
+
+## aufnahme_2
+
+> (jetzt wird aufgenommen)
+
+- danach: `kontrolle`
+- Ende mit Raute, nach 10 s Stille oder 180 s; war nichts zu hören → `nachricht_leer`
+
+## kontrolle
+
+> Vielen Dank, Ihre Nachricht wurde gespeichert. Zur Kontrolle spielen wir sie Ihnen noch einmal vor.
+
+- danach: `wiedergabe`
+
+## wiedergabe
+
+> (die eigene Nachricht, leiernd)
+
+- danach: `wiedererkannt`
+
+## wiedererkannt
+
+> Haben Sie sich wiedererkannt, drücken Sie die Eins. Klingen Sie sonst anders, drücken Sie die Zwei.
+
+- Taste 1 → `sprache`
+- Taste 2 → `stimmbruch`
+
+## stimmbruch
+
+> Das tut uns leid. Bitte lassen Sie Ihre Stimme gelegentlich von einem Fachbetrieb überprüfen. Es muss jetzt mit der Sprache weitergehen.
+
+- danach: `sprache`
+
+## nachricht_leer
+
+> Wir haben leider nichts gehört. Vermutlich war die Kassette falsch herum eingelegt. Es muss jetzt mit der Sprache weitergehen.
 
 - danach: `sprache`
 

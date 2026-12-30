@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Spam-Catcher-Telefon - Start. Liest die Einstelldatei, startet baresip als IP-Telefon und haengt die Steuerung daran.
 Mitschnitt: baresip schreibt beide Richtungen als WAV, nach dem Gespraech mischt sox daraus eine MP3-Datei."""
-import asyncio, csv, glob, json, logging, os, pathlib, re, shutil, signal, sys, time, wave
+import asyncio, csv, datetime, glob, json, logging, os, pathlib, re, shutil, signal, subprocess, sys, time, wave, zoneinfo
 import menue as M
 from steuerung import Betrieb
 log = logging.getLogger("spam-catcher"); HIER = pathlib.Path(__file__).resolve().parent
@@ -9,7 +9,8 @@ DATEI = os.environ.get("SPAM_CATCHER_CONF", "/etc/spam-catcher-telefon/spam-catc
 VORGABE = {"FRITZBOX": "fritz.box", "BENUTZERNAME": "", "KENNWORT": "", "MAX_MINUTEN": "60", "STOERUNGEN_PROZENT": "50",
     "ZEITANSAGE_MUSEUM": "nein", "TELEFON_FLATRATE": "nein",
     "MITSCHNITT": "nein", "MITSCHNITT_HINWEIS": "ja", "MITSCHNITT_ORDNER": "/var/lib/spam-catcher-telefon/mitschnitte",
-    "MESSPROTOKOLL": "nein", "MESSPROTOKOLL_ORDNER": "/var/lib/spam-catcher-telefon/messprotokolle"}
+    "MESSPROTOKOLL": "nein", "MESSPROTOKOLL_ORDNER": "/var/lib/spam-catcher-telefon/messprotokolle",
+    "DURCHWAHL": "nein", "DURCHWAHL_CODE": "", "DURCHWAHL_ZIEL": "", "NACHRICHTEN": "nein", "NACHRICHTEN_ORDNER": "/var/lib/spam-catcher-telefon/nachrichten"}
 def halt(text): log.error("NICHT GESTARTET: %s", text); sys.exit(78)      # 78: Einstellung falsch, systemd startet dann nicht neu
 def einstellungen(pfad):
     e = dict(VORGABE)
@@ -25,12 +26,14 @@ def einstellungen(pfad):
     if not re.fullmatch(r"[\w.:\[\]-]+", e["FRITZBOX"]): halt("FRITZBOX: nur Name oder Adresse, zum Beispiel fritz.box")
     if not re.fullmatch(r"[\w.+*-]+", e["BENUTZERNAME"], re.A): halt("BENUTZERNAME: bitte nur Buchstaben ohne Umlaute, Ziffern und . + * - _")
     if re.search(r'[\s;,<>"]', e["KENNWORT"]): halt('KENNWORT: bitte ohne Leerzeichen und ohne ; , < > "')
-    for k in ("MITSCHNITT", "MITSCHNITT_HINWEIS", "MESSPROTOKOLL", "ZEITANSAGE_MUSEUM", "TELEFON_FLATRATE"):
+    for k in ("MITSCHNITT", "MITSCHNITT_HINWEIS", "MESSPROTOKOLL", "NACHRICHTEN", "DURCHWAHL", "ZEITANSAGE_MUSEUM", "TELEFON_FLATRATE"):
         if e[k].lower() not in ("ja", "nein"): halt(f"{k}: bitte ja oder nein")
         e[k] = e[k].lower() == "ja"
     for k, a, b in (("MAX_MINUTEN", 1, 600), ("STOERUNGEN_PROZENT", 0, 100)):
         if not e[k].isdigit() or not a <= int(e[k]) <= b: halt(f"{k}: bitte eine Zahl von {a} bis {b}")
         e[k] = int(e[k])
+    if e["DURCHWAHL"] and not re.fullmatch(r"[0-9]{6,12}", e["DURCHWAHL_CODE"]): halt("DURCHWAHL_CODE: bitte 6 bis 12 Ziffern")
+    if e["DURCHWAHL"] and not re.fullmatch(r"\*\*[0-9]{1,3}", e["DURCHWAHL_ZIEL"]): halt("DURCHWAHL_ZIEL: bitte die interne Nummer eines Telefons an der FRITZ!Box, zum Beispiel **610")
     if e["ZEITANSAGE_MUSEUM"] and not e["TELEFON_FLATRATE"]: halt("ZEITANSAGE_MUSEUM=ja ruft bei jedem Wiegenlied in Bochum an. Das geht nur mit Flatrate ins Festnetz, bitte mit TELEFON_FLATRATE=ja bestaetigen")
     return e
 
@@ -52,7 +55,7 @@ def ansagen(ziel):
     (ziel / "dauer.json").write_text(json.dumps(dauer)); log.info("Eigene Ansagen: %s", ", ".join(f.stem for f in eigene)); return ziel
 
 def dateiname(anrufer, beginn):
-    return time.strftime("%Y-%m-%d_%H-%M-%S", time.localtime(beginn)) + "_" + (re.sub(r"[^0-9+*#]", "", re.sub(r"^sips?:|@.*", "", anrufer)) or "unbekannt")
+    return datetime.datetime.fromtimestamp(beginn, zoneinfo.ZoneInfo("Europe/Berlin")).strftime("%Y-%m-%d_%H-%M-%S") + "_" + (re.sub(r"[^0-9+*#]", "", re.sub(r"^sips?:|@.*", "", anrufer)) or "unbekannt")
 def abliefern(warten, ziel, endung, was):
     """Fertige Dateien ans Ziel bringen. Ist es nicht erreichbar, warten sie bis nach dem naechsten Gespraech."""
     for f in sorted(warten.glob("*" + endung)):
@@ -79,6 +82,15 @@ def messprotokoll(warten, ziel, anrufer, beginn, zeilen):
     with open(neu, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f, delimiter=";"); w.writerow(("Sekunde", "Ereignis", "Wert")); w.writerows((str(a).replace(".", ","), b, c) for a, b, c in zeilen)
     abliefern(warten, ziel, ".csv", "Messprotokoll")
+
+def nachricht(warten, ziel, anrufer, art, teile):
+    """Hinterlassene Nachricht als MP3 speichern. Teile (erster und zweiter Versuch) kommen hintereinander in eine Datei."""
+    warten.mkdir(parents=True, exist_ok=True); name = f"{dateiname(anrufer, time.time())}_{art}"; roh, mp3 = warten / (name + ".roh"), warten / (name + ".mp3")
+    with wave.open(str(roh), "wb") as w: w.setparams((1, 2, 8000, 0, "NONE", "")); w.writeframes(bytes(16000).join(teile))
+    p = subprocess.run(["sox", "-t", "wav", str(roh), "-C", "32", str(mp3), "norm", "-3"], capture_output=True, text=True)
+    if p.returncode: log.error("Nachricht: sox meldet %s, die Aufnahme bleibt als WAV", p.stderr.strip()); mp3.unlink(missing_ok=True); roh.rename(warten / (name + ".wav"))
+    else: roh.unlink()
+    for endung in (".mp3", ".wav"): abliefern(warten, ziel, endung, "Nachricht")
 
 def telefon_einrichten(o, e, roh, ctrl, museum=None):
     """museum: None = ohne, False = Haupttelefon mit virtueller Soundkarte, True = zweites Telefon, das nur beim Museum anruft"""
@@ -135,11 +147,20 @@ async def main():
     if ohr: log.info("Tasten werden als Meldung und als Ton erkannt")
     else: log.warning("Tasten werden nur als Meldung der FRITZ!Box erkannt, fuer die Erkennung am Ton ist baresip ab 1.1 noetig (Debian 13)")
     log.info("Messprotokoll %s", f"an, Ziel {e['MESSPROTOKOLL_ORDNER']}" if e["MESSPROTOKOLL"] else "aus")
+    an = e["NACHRICHTEN"] and ohr
+    M.einschalten(an, e["DURCHWAHL"])
+    if e["NACHRICHTEN"] and not an: log.warning("NACHRICHTEN geht erst mit baresip ab 1.1 (Debian 13), bleibt aus")
+    log.info("Nachrichten hinterlassen: %s", f"an, Ziel {e['NACHRICHTEN_ORDNER']}" if an else "aus")
+    # baresip 1.1 nennt beim Weitergeben den Vermittler nicht, die FRITZ!Box verlangt das aber (429); deshalb haengt die Kopfzeile hier mit dran
+    durchwahl = (e["DURCHWAHL_CODE"], f"sip:{e['DURCHWAHL_ZIEL']}@{e['FRITZBOX']};user=phone\r\nReferred-By: <sip:{e['BENUTZERNAME']}@{e['FRITZBOX']}>") if e["DURCHWAHL"] else None
+    if durchwahl and durchwahl[0] == "123458": log.warning("DURCHWAHL_CODE ist noch die mitgelieferte Beispielzahl, die kennt jeder. Bitte aendern")
+    log.info("Geheime Durchwahl %s", f"eingerichtet, Ziel {e['DURCHWAHL_ZIEL']}" if durchwahl else "aus")
+    def sichern(*x): j = asyncio.ensure_future(asyncio.to_thread(nachricht, stand / "nachrichten-wartend", pathlib.Path(e["NACHRICHTEN_ORDNER"]), *x)); jobs.add(j); j.add_done_callback(jobs.discard)
     def danach(anrufer, beginn, zeilen):
         x = [mit.fertig(anrufer, beginn)] if mit else []
         if e["MESSPROTOKOLL"]: x.append(asyncio.to_thread(messprotokoll, stand / "messprotokoll-wartend", pathlib.Path(e["MESSPROTOKOLL_ORDNER"]), anrufer, beginn, zeilen))
         for y in x: j = asyncio.ensure_future(y); jobs.add(j); j.add_done_callback(jobs.discard)
-    b = Betrieb(ansagen(lauf / "ansagen"), lauf, ("127.0.0.1", ctrl), danach, museum, ohr)
+    b = Betrieb(ansagen(lauf / "ansagen"), lauf, ("127.0.0.1", ctrl), danach, museum, ohr, sichern if an else None, durchwahl)
     with open(lauf / "telefon" / "protokoll", "w") as aus: tel = await asyncio.create_subprocess_exec("baresip", "-f", str(lauf / "telefon"), cwd=lauf, stdin=asyncio.subprocess.DEVNULL, stdout=aus, stderr=aus)
     schluss = asyncio.Event(); [asyncio.get_running_loop().add_signal_handler(s, schluss.set) for s in (signal.SIGTERM, signal.SIGINT)]
     laeuft = [asyncio.ensure_future(x) for x in (b.laufen(), tel.wait(), schluss.wait())]

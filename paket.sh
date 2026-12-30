@@ -1,7 +1,7 @@
 #!/bin/sh
 # Baut spam-catcher-telefon_VERSION_all.deb. Braucht nur dpkg-deb.
 set -e
-cd "$(dirname "$0")"; V=0.3.1; N=spam-catcher-telefon; B=$(mktemp -d); trap 'rm -rf "$B"' EXIT; P=$B/$N
+cd "$(dirname "$0")"; V=0.4.0; N=spam-catcher-telefon; B=$(mktemp -d); trap 'rm -rf "$B"' EXIT; P=$B/$N
 (cd src && python3 -B menue.py && python3 -B test_ablauf.py)
 install -d $P/DEBIAN $P/usr/share/$N/ansagen $P/usr/share/doc/$N $P/etc/$N $P/usr/lib/systemd/system
 install -m644 src/start.py src/steuerung.py src/menue.py src/toene.py $P/usr/share/$N/
@@ -9,7 +9,7 @@ install -m755 src/soundkarte $P/usr/share/$N/
 install -m644 src/ansagen/*.wav src/ansagen/dauer.json $P/usr/share/$N/ansagen/
 install -m644 src/spam-catcher.conf $P/etc/$N/; install -m644 src/$N.service $P/usr/lib/systemd/system/
 install -m644 README.md $P/usr/share/doc/$N/README.md; install -m644 LICENSE $P/usr/share/doc/$N/copyright
-printf '%s (%s) stable; urgency=low\n\n  * Anleitung für zwei Betriebsarten: spamverseuchte Nummer oder nur die Sperrliste.\n  * Längere Landpartie. Danach kommt nicht sofort eine Störung.\n\n -- Wolfram Henkel <53425543+WolfHenk@users.noreply.github.com>  %s\n' $N $V "$(LC_ALL=C date -R)" | gzip -9n > $P/usr/share/doc/$N/changelog.gz
+printf '%s (%s) stable; urgency=low\n\n  * Anrufer können auf Wunsch eine echte Nachricht hinterlassen (ab Werk aus, ab Debian 13).\n  * Geheime Durchwahl zu einem echten Telefon an der FRITZ!Box (ab Werk aus).\n\n -- Wolfram Henkel <53425543+WolfHenk@users.noreply.github.com>  %s\n' $N $V "$(LC_ALL=C date -R)" | gzip -9n > $P/usr/share/doc/$N/changelog.gz
 echo /etc/$N/spam-catcher.conf > $P/DEBIAN/conffiles
 cat > $P/DEBIAN/control <<C
 Package: $N

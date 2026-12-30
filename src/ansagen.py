@@ -36,7 +36,7 @@ if __name__ == "__main__":
             with wave.open(fertig) as w: d += array.array("h", w.readframes(w.getnframes()))
         for satz in () if fertig else filter(None, (x.strip() for x in text.replace("? ", "?|").replace(". ", ".|").split("|"))):
             d += sprich(st, satz, 1.0 if n.startswith("z_") else 1.15) + array.array("h", bytes(0 if n.startswith("z_") else 2 * int(.35 * RATE)))
-        if k: d += array.array("h", bytes(RATE)) + musik[k]
+        if k: d += array.array("h", bytes(RATE if text else 0)) + musik[k]
         dauer[n] = round(len(d) / RATE, 3)
         with wave.open(str(z / f"{n}.wav"), "wb") as w: w.setparams((1, 2, RATE, 0, "NONE", "")); w.writeframes(d.tobytes() + bytes(2 * RATE * rest))
     for x in z.glob("*.wav"):

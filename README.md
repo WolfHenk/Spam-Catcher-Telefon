@@ -1,8 +1,8 @@
 # Spam-Catcher-Telefon
 
-**Ein Telefon, das Werbeanrufer beschäftigt, damit du es nicht musst** · Version 0.3.1
+**Ein Telefon, das Werbeanrufer beschäftigt, damit du es nicht musst** · Version 0.4.0
 
-**⬇️ [Paket 0.3.1 direkt herunterladen](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.3.1/releases/spam-catcher-telefon_0.3.1_all.deb)** · [Prüfsumme](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.3.1/releases/spam-catcher-telefon_0.3.1_all.deb.sha256)
+**⬇️ [Paket 0.4.0 direkt herunterladen](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.4.0/releases/spam-catcher-telefon_0.4.0_all.deb)** · [Prüfsumme](https://raw.githubusercontent.com/WolfHenk/Spam-Catcher-Telefon/v0.4.0/releases/spam-catcher-telefon_0.4.0_all.deb.sha256)
 
 Zum fünften Mal hat heute dein Telefon geklingelt, und wieder war es nur irgendjemand, der dir irgendwelchen Scheiß
 verkaufen wollte. Ist dir das auch schon passiert? Genau dafür haben wir das Spam-Catcher-Telefon entwickelt.
@@ -16,9 +16,9 @@ oder einem anderen Rechner mit Debian oder Ubuntu und braucht weder Internetdien
 
 | | |
 |---|---|
-| Version | 0.3.1 |
+| Version | 0.4.0 |
 | Läuft auf | Debian ab 12, Ubuntu ab 24.04, Raspberry Pi OS ab 12 |
-| Geprüft mit | Debian 13 auf einem ARM-Rechner (32 Bit) mit nachgebauter FRITZ!Box, die Tonerkennung zusätzlich mit Aufnahmen echter Anrufe. Version 0.2.0 auch auf ARM mit 64 Bit, Version 0.1.0 auf Debian 12 und Ubuntu 24.04 (PC). Echter Raspberry noch ungeprüft |
+| Geprüft mit | Debian 13 auf einem ARM-Rechner (32 Bit) mit nachgebauter FRITZ!Box, dazu echte Anrufe an einer FRITZ!Box 7590. Version 0.2.0 auch auf ARM mit 64 Bit, Version 0.1.0 auf Debian 12 und Ubuntu 24.04 (PC). Echter Raspberry noch ungeprüft |
 | Braucht | FRITZ!Box mit IP-Telefon-Funktion, etwa 40 MB Platz |
 | Lizenz | [Spam-Catcher-Telefon-Lizenz 1.1](LICENSE), kostenlos, auch gewerblich |
 
@@ -41,7 +41,8 @@ benachrichtigt. Egal, wer anruft: Er landet im Labyrinth.
 - **Niemals** eine Nummer nehmen, unter der dich Ärzte, Pflegedienst, Schule, Kindergarten oder ein Hausnotruf erreichen
   müssen. Es gibt zwar einen Menüpunkt für Lehrkräfte, aber auch der führt nur im Kreis.
 - Für Verwandte mit einer uralten Nummer gibt es im Hauptmenü die Taste 4. Sie werden nicht gequält, sondern gebeten, sich auf
-  einem anderen Weg zu melden. Mehr passiert auch da nicht.
+  einem anderen Weg zu melden. Auf Wunsch können sie auch eine [Nachricht hinterlassen](#nachricht-hinterlassen) oder sich mit
+  einer [geheimen Durchwahl](#geheime-durchwahl) wirklich verbinden lassen.
 
 ### Betriebsart 2: Nur die Sperrliste
 
@@ -80,7 +81,7 @@ Schließ den Rechner am besten mit einem **Netzwerkkabel** an und nicht über WL
 3. Das Paket herunterladen (Link oben) und im selben Ordner installieren:
 
    ```
-   sudo apt install ./spam-catcher-telefon_0.3.1_all.deb
+   sudo apt install ./spam-catcher-telefon_0.4.0_all.deb
    ```
 4. Benutzername und Kennwort in die Einstelldatei eintragen:
 
@@ -157,6 +158,12 @@ Alles steht in `/etc/spam-catcher-telefon/spam-catcher.conf`. Nach jeder Änderu
 | `MESSPROTOKOLL` | Zu jedem Gespräch eine CSV-Datei mit Stationen, Tasten und Zeiten, ohne Ton | nein |
 | `MESSPROTOKOLL_ORDNER` | Wohin, auch ein eingebundenes NAS | `/var/lib/spam-catcher-telefon/messprotokolle` |
 
+| `NACHRICHTEN` | Anrufer können eine echte Nachricht aufsprechen, siehe unten | nein |
+| `NACHRICHTEN_ORDNER` | Wohin, auch ein eingebundenes NAS | `/var/lib/spam-catcher-telefon/nachrichten` |
+| `DURCHWAHL` | Verwandte können sich mit einem echten Telefon verbinden lassen, siehe unten | nein |
+| `DURCHWAHL_CODE` | Geheimzahl dafür, die richtige Antwort auf die Familienfrage, 6 bis 12 Ziffern | `123458` |
+| `DURCHWAHL_ZIEL` | Internes Telefon an der FRITZ!Box, das dann klingelt | `**610` |
+
 Die Einstelldatei enthält das Kennwort und ist deshalb nur für root und den Dienst lesbar.
 
 ## Eigene Ansagen
@@ -188,6 +195,38 @@ Mit der zweiten Zeile bestätigst du, dass du eine solche Flatrate hast und alle
 müssen in der FRITZ!Box dann erlaubt sein. Ein Anruf in Bochum endet spätestens nach zehn Minuten. Kommt keine Verbindung
 zustande oder fehlt das Kernelmodul `snd-aloop`, springt die eigene Stimme ein. Bitte geh sparsam damit um, dahinter steht
 ein Verein und keine Telefongesellschaft.
+
+## Geheime Durchwahl
+
+Echte Verwandte können sich verbinden lassen. Nach Taste 4 und 1 fragt das Telefon, ob sie das möchten. Wer die Eins drückt, muss
+eine Frage beantworten: Wann hat Uropa Ludwig zum ersten Mal Uroma Liesel seine Liebe gestanden? Stimmt das Datum, klingelt ein
+echtes Telefon an deiner FRITZ!Box. Sonst heißt es „Falsch“, und nach drei falschen Antworten ist Schluss.
+
+```
+DURCHWAHL=ja
+DURCHWAHL_CODE=TTMMJJ
+DURCHWAHL_ZIEL=**610
+```
+
+Das Datum legst du fest und erzählst es der Familie. Die mitgelieferte Zahl 123458 ist nur ein Beispiel, bitte ändern. Das Ziel ist die interne Nummer des Telefons, sie steht in der FRITZ!Box unter
+„Telefonie → Telefoniegeräte“. Nummern nach draußen sind nicht erlaubt, damit niemand auf deine Kosten telefoniert. Für eine
+andere Frage legst du eine [eigene Ansage](#eigene-ansagen) `ludwig.wav` an, die Antwort darf 6 bis 12 Ziffern haben.
+
+Die FRITZ!Box übernimmt das Gespräch sofort, das Spam-Catcher-Telefon ist dann wieder frei. Nimmt niemand ab, kann es deshalb nicht
+mehr eingreifen. Nur wenn die FRITZ!Box die Weitergabe ablehnt, sagt es, dass niemand erreichbar ist, und bietet mit `NACHRICHTEN=ja`
+eine Nachricht an. Erprobt an einer FRITZ!Box 7590 mit einem Anruf vom Handy. Die eingetippten Ziffern erscheinen weder im Protokoll noch in der CSV-Datei; in einem `MITSCHNITT` des ganzen Gesprächs sind die Tastentöne aber zu hören.
+
+## Nachricht hinterlassen
+
+Mit `NACHRICHTEN=ja` wird an zwei Stellen wirklich aufgenommen:
+
+- **Verwandte** (Taste 4) hören nach der ernst gemeinten Ansage, dass sie jetzt eine Nachricht hinterlassen können.
+- **Alle anderen** bekommen das Angebot, nachdem ihr Modem versagt hat. Hier wird erst die Tonbandkassette gewechselt, und bei
+  einem Durchgang bleibt es auch nicht. Dieser Weg ist bisher nur mit nachgebauter FRITZ!Box geprüft.
+
+Aufgenommen wird nur nach der Ansage und dem Signalton, höchstens drei Minuten, bis zur Raute, zum Auflegen oder zu zehn Sekunden
+Stille. Jede Nachricht wird eine MP3-Datei mit Datum, Uhrzeit und Rufnummer im Namen, am Ende steht `_Verwandte` oder `_Nachricht`.
+Das sind personenbezogene Daten: anhören, erledigen, löschen, nicht herumreichen. Braucht Debian 13 oder Raspberry Pi OS 13.
 
 ## Mitschneiden
 
@@ -230,7 +269,7 @@ Anfang. Im Dateinamen stehen Datum, Uhrzeit und Rufnummer. Das sind personenbezo
 
 Bei manchen Anrufern meldet die FRITZ!Box nur die erste Taste, alle weiteren kommen bloß als Ton. Der Anrufer steckt dann
 fest. Seit Version 0.3.0 hört das Spam-Catcher-Telefon deshalb zusätzlich auf die Tastentöne. Der Ton wird dabei nur im
-Arbeitsspeicher auf Tasten untersucht und sofort verworfen.
+Arbeitsspeicher auf Tasten untersucht und sofort verworfen. Nur eine hinterlassene Nachricht wird gespeichert.
 
 Das geht mit Debian 13 und Raspberry Pi OS 13. In Debian 12 und Ubuntu 24.04 ist baresip zu alt dafür, dort zählen weiterhin nur
 die Meldungen der FRITZ!Box.
@@ -238,7 +277,7 @@ die Meldungen der FRITZ!Box.
 ## Entfernen
 
 `sudo apt remove spam-catcher-telefon` entfernt das Programm, `sudo apt purge spam-catcher-telefon` auch Einstellungen
-**und Mitschnitte und Messprotokolle unter `/var/lib/spam-catcher-telefon`**.
+**und Mitschnitte, Nachrichten und Messprotokolle unter `/var/lib/spam-catcher-telefon`**.
 
 ## Selbst weiterbauen
 
@@ -256,7 +295,8 @@ Gib Claude oder ChatGPT den Ordner `src` und beschreib, welche Abteilung deinem 
 - Musik: Brahms und Beethoven, von der Software selbst gespielt
 - Landpartie: echte Aufnahmen von [Freesound](https://freesound.org), frei nach CC0, Nummern 352870, 387426, 418102, 425241, 428146, 443322,
   466795, 506675, 529573, 721620, 734533, 810908, 842313 und 851186
-- Der „Traktor“ darin: [Tank Moving sfx](https://pixabay.com/de/sound-effects/film-spezialeffekte-tank-moving-sfx-319878/) von Kave_msri, bearbeitet, nach der
+- Kassettenwechsel und Bandsalat: ebenfalls Freesound, frei nach CC0, Nummern 98330, 275631, 524635, 622237, 626275, 635656 und 680834
+- Der „Traktor“ in der Landpartie: [Tank Moving sfx](https://pixabay.com/de/sound-effects/film-spezialeffekte-tank-moving-sfx-319878/) von Kave_msri, bearbeitet, nach der
   [Pixabay-Inhaltslizenz](https://pixabay.com/en/service/license/). Sie erlaubt nicht, die Aufnahme einzeln weiterzugeben
 
 FRITZ!Box ist eine Marke von FRITZ! (früher AVM). Dieses Projekt steht in keiner Verbindung zum Hersteller.

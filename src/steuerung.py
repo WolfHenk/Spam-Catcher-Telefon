@@ -4,7 +4,7 @@
 Aufbau: Ablauf = reine Logik ohne Uhr und Telefon (dadurch testbar), Betrieb = Verbindung zu baresip.
 Verriegelung: Eine Ansage laeuft nur bei bestehendem Gespraech; nach dem Gespraech ist alles zurueckgesetzt.
 """
-import array, asyncio, collections, datetime, json, logging, os, pathlib, random, re, sys, time, wave, zoneinfo
+import array, asyncio, collections, datetime, json, logging, math, os, pathlib, random, re, sys, time, wave, zoneinfo
 import menue as M
 from toene import Tonwahl
 log = logging.getLogger("spam-catcher")
@@ -12,48 +12,67 @@ RATE = 8000
 
 class Ablauf:
     """spielen(station) -> Dauer der Ansage in s. auflegen(). Aufrufer liefert Zeit (t) und ruft faellig() zu self.wann."""
-    def __init__(self, spielen, auflegen, zufall=random.random):
-        self.spielen, self.auflegen, self.zufall = spielen, auflegen, zufall
+    def __init__(self, spielen, auflegen, zufall=random.random, gehoert=lambda: True, code="", verbinden=lambda: None):
+        """code: geheime Durchwahl, leer = keine; verbinden(): an das echte Telefon weitergeben. gehoert() -> hat der Anrufer waehrend der laufenden Aufnahme gesprochen?"""
+        self.spielen, self.auflegen, self.zufall, self.gehoert = spielen, auflegen, zufall, gehoert; self.code, self.verbinden = code, verbinden
         self.wann = None; self.station = None
     def start(self, t):
         self.beginn, self.weg, self.letzte, self.tiefe = t, [], collections.deque(maxlen=M.HEKTIK_TASTEN), 0
         self.sperre, self.ruhe, self.tasten, self.ende, self.haltepunkt = 0, M.ZUFALL_PAUSE, 0, False, M.START
-        self.vorige = ("", -1)
+        self.vorige = ("", -1); self.puffer, self.echt, self.gewaehlt, self.versuche = "", False, False, 0
         # je Anruf einmal auslosen; was dran war, faellt aus der Liste und kommt erst im naechsten Anruf wieder
         self.geplant = sorted((t + v + self.zufall() * (b - v), n) for n, (anteil, v, b) in M.STOERUNGEN.items() if self.zufall() < anteil)
         self.zu(M.VORWEG or M.START, t)
     def zu(self, n, t):
         if n == M.HIER: n = self.haltepunkt
-        if t - self.beginn >= M.MAX_GESPRAECH and not self.ende: self.ende = True; n = M.ENDE
+        if t - self.beginn >= M.MAX_GESPRAECH and not self.ende and not self.echt: self.ende = True; n = M.ENDE
         s = M.STATIONEN[n]
         if n == M.START: self.weg = []
         if n == "zeit_gut": self.tiefe = 0
         if "danach" not in s: self.haltepunkt = n
         if self.station in M.OHNE_STOERUNG and n not in M.OHNE_STOERUNG: self.geplant = sorted((max(x, t + M.STOERUNG_NACHRUHE), m) for x, m in self.geplant)
-        self.station = n; log.info("Station %s", n)
+        self.station = n; self.puffer = ""; log.info("Station %s", n)
         d = self.spielen(n)
-        self.wann = t + d + (0 if "danach" in s else s.get("frist", M.FRIST))
+        self.wann = t + d + (0 if "danach" in s and "aufnehmen" not in s else s.get("frist", M.FRIST))
+    def aufgenommen(self, t):
+        """Aufnahme zu Ende: Raute, Stille oder Zeit abgelaufen"""
+        s = M.STATIONEN[self.station]; self.zu(s["danach"] if self.gehoert() else s["leer"], t)
+    def eingegeben(self, t):
+        """Antwort auf die Familienfrage pruefen, hoechstens drei Versuche je Anruf"""
+        s = M.STATIONEN[self.station]
+        if self.code and self.puffer == self.code: self.echt, self.gewaehlt = True, False; self.geplant = []; return self.zu("durchstellen", t)
+        self.versuche += 1; self.zu(s["falsch"] if self.versuche < 3 else s["falsch_ende"], t)
     def stoeren(self, t):
         """Zeitpunkt einer Stoerung erreicht: unterbrechen, oder verschieben, wenn es gerade nicht passt."""
         (_, n), *rest = self.geplant; s = M.STATIONEN[self.station]
-        if self.ende: self.geplant = []; return
+        if self.ende or self.echt: self.geplant = []; return
         if self.station in M.OHNE_STOERUNG or "jede" in s or s.get("fest"): self.geplant = sorted([(t + 15, n), *rest]); return
         self.zu(n, t); self.geplant = [(max(x, self.wann + M.STOERUNG_ABSTAND + self.zufall() * M.STOERUNG_STREUUNG), m) for x, m in rest]
     def naechstes(self): return min([self.wann, *(x for x, _ in self.geplant[:1])])
     def faellig(self, t):
         if self.geplant and self.geplant[0][0] <= self.wann and self.geplant[0][0] <= t + .01: return self.stoeren(t)
         s = M.STATIONEN[self.station]
+        if "eingabe" in s: return self.eingegeben(t)
         if "danach" not in s: return self.zu(s.get("schweigen", M.STILLE), t)
+        if "aufnehmen" in s: return self.aufgenommen(t)
         if s["danach"] is None: self.wann = None; return self.auflegen()
+        if self.station == "durchstellen" and not self.gewaehlt: self.gewaehlt = True; self.wann = t + 60; return self.verbinden()      # hoechstens 60 s klingeln
+        if self.station == "durchstellen_fehler": self.echt = False
         self.zu(s["danach"], t)
     def taste(self, k, t):
         if self.wann is None or k not in "0123456789*#": return
         doppelt = k == self.vorige[0] and t - self.vorige[1] < .15; self.vorige = (k, t)
         if doppelt: return                   # die FRITZ!Box meldet manchen Tastendruck zweimal (gemessen: 55 ms Abstand)
         self.tasten += 1; s = M.STATIONEN[self.station]
+        if self.echt: return
         if self.ende or s.get("danach", 0) is None: return
         if t < self.sperre: self.sperre = t + 1.2; return   # Rest des Gehaemmers verschlucken
+        if "aufnehmen" in s: return self.aufgenommen(t) if k == "#" else None
         if s.get("fest"): return             # Messung laeuft unbeirrt weiter
+        if "eingabe" in s:                   # Stern = von vorn, Raute = fertig, sonst Pruefung nach der letzten Ziffer
+            self.puffer = "" if k == "*" else self.puffer + k.strip("#"); self.wann = max(self.wann, t + 12)
+            return self.eingegeben(t) if k == "#" or len(self.puffer) >= len(self.code) else None
+        if s.get("ernst"): return self.zu(s["tasten"][k], t) if k in s["tasten"] else None
         if "jede" in s:                      # Wiegenlied und Zeitansage: jede Taste wirkt sofort
             self.letzte.clear(); return self.zu(s["jede"], t)
         self.letzte.append(t)
@@ -84,16 +103,17 @@ def zeitansage(ordner, station, jetzt):
     return d, ziel
 
 class Betrieb:
-    def __init__(self, ordner, lauf, adresse=("127.0.0.1", 4444), danach=None, museum=None, ohr=None):
+    def __init__(self, ordner, lauf, adresse=("127.0.0.1", 4444), danach=None, museum=None, ohr=None, nachricht=None, durchwahl=None):
         """danach(anrufer, beginn, protokoll): wird nach jedem Gespraech aufgerufen. museum: Ordner des zweiten Telefons fuer die echte Zeitansage.
         ohr: Rohr (FIFO), in das baresip den Ton des Anrufers schreibt; daraus werden nur die Tastentoene gelesen."""
         self.ohr = ohr; self.tonwahl = Tonwahl(); self.vorher, self.offen = {}, []
+        self.nachricht = nachricht; self.band = None; self.teile, self.letzte_aufnahme = [], b""      # nachricht(anrufer, art, teile): Nachricht speichern
         self.museum = museum; self.zeit = self.umschalten = None; self.live = self.aufschaltung = False
         self.ordner, self.lauf, self.adresse, self.danach = pathlib.Path(ordner), pathlib.Path(lauf), adresse, danach
         self.dauer = json.loads((self.ordner / "dauer.json").read_text()); self.wecker = None; self.nr = 0; self.aktiv = None; self.angemeldet = None
         fehlt = [n for n in M.STATIONEN if not (self.ordner / f"{n}.wav").exists()]
         if fehlt or M.pruefen(): sys.exit(f"ABBRUCH: Ansagen fehlen {fehlt} oder Menue fehlerhaft {M.pruefen()}")
-        self.ablauf = Ablauf(self.spielen, lambda: self.senden("hangup"))
+        self.ablauf = Ablauf(self.spielen, lambda: self.senden("hangup"), gehoert=lambda: self.laut >= 25, code=durchwahl[0] if durchwahl else "", verbinden=lambda: self.senden("transfer", durchwahl[1]))
     def senden(self, befehl, params=""):
         b = json.dumps({"command": befehl, "params": params, "token": befehl}).encode()
         self.w.write(str(len(b)).encode() + b":" + b + b",")
@@ -128,15 +148,48 @@ class Betrieb:
         self.vorher[weg] = (k, t); self.offen = [o for o in self.offen if t - o[2] < .8]
         for o in self.offen:
             if o[0] != weg and o[1] == k: self.offen.remove(o); return
-        self.offen.append((weg, k, t)); self.messen(f"Taste ({weg})", k); self.ablauf.taste(k, t)
+        self.offen.append((weg, k, t)); self.messen(f"Taste ({weg})", "x" if "eingabe" in M.STATIONEN[self.ablauf.station] else k);      # Antwort auf die Familienfrage nie festhalten
+        self.ablauf.taste(k, t)
     def messen(self, was, wert): self.protokoll.append((round(time.time() - self.uhr, 2), was, wert))
     def horchen(self):
         """Ton des Anrufers aus dem Rohr holen, Tasten auswerten, Rest sofort verwerfen"""
         try: b = os.read(self.rohr, 65536)
         except BlockingIOError: return
+        if self.band is not None: self.aufzeichnen(b)
         for k in self.tonwahl.hoeren(b):
             if self.aktiv: self.taste("ton", k, asyncio.get_running_loop().time()); self.stellen()
+    # --- Nachricht hinterlassen: NUR waehrend einer Station mit "aufnehmen" wird der Ton des Anrufers behalten
+    def band_an(self, art): self.band, self.art, self.laut = bytearray(), art, 0; self.ab = self.zuletzt = asyncio.get_running_loop().time() + .3
+    def aufzeichnen(self, b):
+        t = asyncio.get_running_loop().time()
+        if t < self.ab: return                                                 # Rest des Signaltons
+        self.band += b; x = array.array("h", b[:len(b) & ~1])
+        for i in range(0, len(x) - 159, 160):
+            if sum(v * v for v in x[i:i + 160]) > 160 * 300 ** 2: self.laut += 1; self.zuletzt = t
+        if t - self.zuletzt > 10: self.ablauf.aufgenommen(t); self.stellen()
+    def band_aus(self):
+        if self.band is None: return
+        ende = len(self.band) - max(0, int((asyncio.get_running_loop().time() - self.zuletzt - 1) * 8000)) * 2      # Stille am Schluss abschneiden
+        if self.laut >= 25: self.letzte_aufnahme = bytes(self.band[:ende & ~1]); self.teile.append(self.letzte_aufnahme)
+        self.band = None
+    def ablegen(self):
+        if self.teile and self.nachricht: self.nachricht(self.anrufer, self.art, self.teile)
+        self.teile = []
+    def leiern(self):
+        """Letzte Aufnahme fuer die Kontrolle: hoechstens 12 s, erst zu schnell, dann langsamer werdend, mit leierndem Band"""
+        x = array.array("h", self.letzte_aufnahme[:16000 * 18]); y = array.array("h"); p = 0.0; n = 0
+        while p < len(x) - 1 and n < 8000 * 12:
+            i = int(p); y.append(int(x[i] + (x[i + 1] - x[i]) * (p - i))); s = n / 8000; n += 1
+            p += max(.55, 1.75 - .11 * s) * (1 + .09 * math.sin(2 * math.pi * 1.1 * s) + .03 * math.sin(2 * math.pi * 6.3 * s))
+        g = max(map(abs, y), default=1) or 1; y = array.array("h", (int(v * 18000 / g) for v in y)); f = self.lauf / "wiedergabe.wav"
+        with wave.open(str(f), "wb") as w: w.setparams((1, 2, RATE, 0, "NONE", "")); w.writeframes(y.tobytes() + bytes(16000 * 8))
+        self.senden("ausrc", f"aufile,{f}"); return len(y) / RATE + .4
     def spielen(self, n):
+        if n == "durchstellen": log.warning("GEHEIME DURCHWAHL RICHTIG EINGEGEBEN von %s", self.anrufer)
+        self.band_aus(); s = M.STATIONEN[n]
+        if s.get("ablegen"): self.ablegen()
+        if s.get("aufnehmen"): self.band_an(s["aufnehmen"])
+        if s.get("abspielen"): self.messen("Station", n); return self.leiern()
         self.messen("Station", n)
         zeit = M.STATIONEN[n].get("zeit")
         if n == "wiegenlied" and self.museum and self.zeit is None: self.zeit = asyncio.create_task(self.museum_anrufen())
@@ -172,8 +225,10 @@ class Betrieb:
         if typ == "CALL_ESTABLISHED" and not self.aktiv: self.beginnen(ruf, t, e.get("peeruri", "unbekannt"))
         elif ruf != self.aktiv: return
         elif typ == "CALL_DTMF_START" and e.get("param"): self.taste("meldung", e["param"], t)
+        elif typ == "CALL_TRANSFER_FAILED" and self.ablauf.station == "durchstellen" and self.ablauf.gewaehlt: log.warning("Durchstellung nicht gelungen: %s", e.get("param")); self.ablauf.faellig(t)
         elif typ == "CALL_CLOSED":
             log.info("Gespraech beendet: %d s, %d Tasten, zuletzt %s", t - self.t0, self.ablauf.tasten, self.ablauf.station)
+            self.band_aus(); self.ablegen(); self.letzte_aufnahme = b""; (self.lauf / "wiedergabe.wav").unlink(missing_ok=True)
             self.messen("Ende", self.ablauf.station); self.museum_aus(); self.aktiv = None; self.ablauf.wann = None; self.senden("ausrc", f"aufile,{self.ordner}/stille.wav")
             if self.danach: self.danach(self.anrufer, self.uhr, self.protokoll)
         else: return
@@ -185,7 +240,7 @@ class Betrieb:
         if self.aktiv: self.ereignis({"type": "CALL_CLOSED", "id": self.aktiv})
         if ruf: log.warning("laufendes Gespraech uebernommen"); self.beginnen(ruf, t, z[2]); self.stellen()
     def beginnen(self, ruf, t, anrufer):
-        self.aktiv, self.t0, self.uhr, self.anrufer = ruf, t, time.time(), anrufer; self.vorher, self.offen, self.tonwahl, self.protokoll = {}, [], Tonwahl(), []; log.info("Gespraech beginnt: %s", anrufer); self.ablauf.start(t)
+        self.aktiv, self.t0, self.uhr, self.anrufer = ruf, t, time.time(), anrufer; self.vorher, self.offen, self.tonwahl, self.protokoll = {}, [], Tonwahl(), []; self.band, self.teile, self.letzte_aufnahme, self.laut = None, [], b"", 0; log.info("Gespraech beginnt: %s", anrufer); self.ablauf.start(t)
     async def laufen(self):
         if self.ohr: self.rohr = os.open(self.ohr, os.O_RDWR | os.O_NONBLOCK); asyncio.get_running_loop().add_reader(self.rohr, self.horchen)      # RDWR: kein Warten auf die Gegenseite
         while True:

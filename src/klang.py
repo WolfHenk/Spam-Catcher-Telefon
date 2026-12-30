@@ -70,6 +70,6 @@ def alle():
      "freude": spiele("e1 e1 f1 g1 g1 f1 e1 d1 c1 c1 d1 e1 e1.5 d.5 d2 e1 e1 f1 g1 g1 f1 e1 d1 c1 c1 d1 e1 d1.5 c.5 c2", .5),
      # Freiton: 425 Hz, 1 s Ton, 4 s Pause
      "freiton": array.array("h", (int(7000 * math.sin(2*math.pi*425*i/RATE)) if i % (5*RATE) < RATE else 0 for i in range(19 * RATE))),
-     "modem": modem(), "morse": morse(), "natur": datei("natur.wav"),
+     "modem": modem(), "morse": morse(), "natur": datei("natur.wav"), "kassette": datei("kassette.wav"), "bandsalat": datei("bandsalat.wav"),
      "ton": array.array("h", (int(9000 * min(1, i/80, (3200-i)/80) * math.sin(2*math.pi*1000*i/RATE)) for i in range(3200))),
     }

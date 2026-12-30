@@ -10,6 +10,11 @@ Felder je Station:
   klang      Musik nach dem Text (Name aus klang.py)
   zeit       True: nach dem Text folgt die Zeitansage
   aufnahme   fertige Aufnahme statt gesprochenem Text (8000 Hz, mono, 16 Bit)
+  aufnehmen  Name: Jetzt wird der Anrufer wirklich aufgenommen, hoechstens frist Sekunden, Ende mit Raute oder Stille; leer = Ziel, wenn nichts zu hoeren war
+  ablegen    True: die bis hierher aufgenommene Nachricht speichern
+  abspielen  True: dem Anrufer seine letzte Aufnahme leiernd vorspielen
+  ernst      True: hier zaehlen nur die genannten Tasten, alles andere wird ueberhoert
+  eingabe    True: Antwort auf die Familienfrage; falsch, falsch_ende = Ziele bei falscher Antwort, falsch_ende nach dem dritten Mal
   frist      Sekunden Stille bis "schweigen" (sonst FRIST)
   schweigen  Zielstation bei Stille (sonst Warteschleife)
 Ueberall gilt, wenn die Station es nicht selbst belegt: 0 = Hauptmenue, * = Schritt zurueck.
@@ -26,7 +31,7 @@ OHNE_ZUFALL = {"haupt", "verwandt"}   # hier wird immer richtig verbunden
 STOERUNGEN = {"messung": (1.0, 240, 480), "fehlverbindung": (1.0, 240, 480), "stoerungsdienst": (1.0, 240, 480)}
 STOERUNG_ABSTAND, STOERUNG_STREUUNG = 300, 180   # s Ruhe zwischen zwei Stoerungen, dazu bis zu so viele s nach Zufall
 STOERUNG_NACHRUHE = 40                          # s Ruhe nach einer Station, die nicht gestoert werden darf
-OHNE_STOERUNG = {"morse_ja", "landpartie", "erfrischt", "verwandt", "verwandt_ernst", "ende_zeit", "mitschnitt"}
+OHNE_STOERUNG = {"augenblick", "verbinden_frage", "verbinden_frage_nur", "ludwig", "falsch", "falsch_ende", "wiederhoeren", "durchstellen", "durchstellen_fehler", "nachricht", "nachricht_jetzt", "aufnahme_1", "bandsalat", "bandstoerung", "aufnahme_2", "kontrolle", "wiedergabe", "nachricht_leer", "nachricht_v", "aufnahme_v", "nachricht_danke_v", "nachricht_leer_v", "morse_ja", "landpartie", "erfrischt", "verwandt", "verwandt_ernst", "ende_zeit", "mitschnitt"}
 VORWEG = None              # Station vor dem Hauptmenue; start.py setzt hier "mitschnitt", wenn aufgezeichnet und darauf hingewiesen wird
 ZEIT_NUMMER = "023433881838"   # Telefonmuseum Telekom-Historik e.V., Bochum; nur mit ZEITANSAGE_MUSEUM=ja und TELEFON_FLATRATE=ja
 START, UNBELEGT, STILLE, ENDE = "haupt", "warte_taste", "warte_still", "ende_zeit"
@@ -40,7 +45,25 @@ STATIONEN = {
  # --- Verwandte: ERNST GEMEINT, kurz halten, kein Labyrinth, danach wird aufgelegt
  "verwandt": m("Sind Sie wirklich mit uns verwandt und benutzen eine sehr alte Rufnummer von uns, drücken Sie die Eins. Wenn nicht, drücken Sie die Zwei.",
     _1="verwandt_ernst", _2="sonstige"),
- "verwandt_ernst": a("Schön, dass Sie anrufen. Diese Rufnummer verwenden wir nicht mehr. Bitte melden Sie sich auf einem anderen Weg bei uns, zum Beispiel per E-Mail oder mit einer Postkarte. Das ist ernst gemeint, wir freuen uns auf Ihre Nachricht, auf Wiederhören.", None),
+ "verwandt_ernst": a("Schön, dass Sie anrufen. Diese Rufnummer verwenden wir nicht mehr. Bitte melden Sie sich auf einem anderen Weg bei uns, zum Beispiel per E-Mail oder mit einer Postkarte. Das ist ernst gemeint, wir freuen uns auf Ihre Nachricht, auf Wiederhören.", None, fest=True),
+ # Nur mit NACHRICHTEN=ja (siehe nachrichten_an): echte, ernst gemeinte Aufnahme fuer Verwandte
+ "augenblick": a("Einen Augenblick noch, bitte legen Sie nicht auf.", "nachricht_v", fest=True),
+ "nachricht_v": a("Sie können uns jetzt gleich eine Nachricht hinterlassen. Ihre Nachricht wird aufgezeichnet. Bitte sprechen Sie nach dem Ton, und drücken Sie zum Schluss die Raute.", "aufnahme_v", klang="ton", fest=True),
+ "aufnahme_v": a("", "nachricht_danke_v", aufnehmen="Verwandte", leer="nachricht_leer_v", frist=180),
+ "nachricht_danke_v": a("Vielen Dank, Ihre Nachricht wurde gespeichert, auf Wiederhören.", None, ablegen=True),
+ # Geheime Durchwahl (DURCHWAHL_CODE): Verwandte koennen sich verbinden lassen, wenn sie die Familienfrage beantworten
+ "verbinden_frage": m("Einen Augenblick noch, bitte legen Sie nicht auf. Möchten Sie jetzt gleich persönlich mit uns verbunden werden, drücken Sie die Eins. Möchten Sie lieber eine Nachricht hinterlassen, drücken Sie die Zwei.",
+    {"ernst": True, "schweigen": "nachricht_v"}, _1="ludwig", _2="nachricht_v"),
+ "verbinden_frage_nur": m("Einen Augenblick noch, bitte legen Sie nicht auf. Möchten Sie jetzt gleich persönlich mit uns verbunden werden, drücken Sie die Eins. Möchten Sie das nicht, drücken Sie die Zwei.",
+    {"ernst": True, "schweigen": "wiederhoeren"}, _1="ludwig", _2="wiederhoeren"),
+ "ludwig": m("Dann geben Sie bitte jetzt ein, wann Uropa Ludwig zum ersten Mal Uroma Liesel seine Liebe gestanden hat. Bitte Tag, Monat und Jahr, jeweils mit zwei Ziffern.",
+    {"eingabe": True, "falsch": "falsch", "falsch_ende": "falsch_ende", "frist": 20}),
+ "falsch": a("Falsch, das war leider nicht die richtige Antwort.", "ludwig", fest=True),
+ "falsch_ende": a("Das war leider wieder falsch. In unserer Familie kennt dieses Datum eigentlich jeder.", None, fest=True),
+ "wiederhoeren": a("Vielen Dank für Ihren Anruf, auf Wiederhören.", None),
+ "durchstellen": a("Vielen Dank, einen Augenblick bitte, Sie werden jetzt wirklich verbunden.", "durchstellen_fehler", fest=True),
+ "durchstellen_fehler": a("Leider ist gerade niemand erreichbar. Bitte versuchen Sie es später noch einmal.", None, fest=True),
+ "nachricht_leer_v": a("Wir haben leider nichts gehört. Bitte melden Sie sich auf einem anderen Weg bei uns, auf Wiederhören.", None),
  # --- Hausherr
  "herr": m("Sie möchten den Hausherrn sprechen. Ist Ihr Anliegen privat, drücken Sie die Eins. Ist Ihr Anliegen technisch, drücken Sie die Zwei. Möchten Sie lieber eine schriftliche Nachricht hinterlassen, drücken Sie die Drei. Gehören Sie zum Lehrkörper der zu unterrichtenden minderjährigen Person, die in diesem Hause wohnt, drücken Sie die Vier.",
     _1="sprache", _2="technik", _3="modem", _4="schule"),
@@ -106,6 +129,18 @@ STATIONEN = {
     _1="angebot", _2="angebot", _3="sprache", _4="modem"),
  "modem": a("Sie möchten eine schriftliche Nachricht hinterlassen. Das machen wir sehr gern, bitte schalten Sie jetzt Ihr Modem ein. Die Verbindung wird aufgebaut.", "modem_weg", klang="modem"),
  "modem_weg": a("Wir bedauern sehr, dass Ihr Modem nicht geantwortet hat. Es muss jetzt mit der Sprache weitergehen.", "sprache"),
+ # Nur mit NACHRICHTEN=ja (siehe nachrichten_an): wird wirklich aufgenommen, aber mit Tonbandkassette
+ "nachricht": a("Dann zeichnen wir Ihre Nachricht jetzt auf. Warten Sie bitte ein paar Sekunden, ich muss noch die Tonbandkassette wechseln.", "nachricht_jetzt", klang="kassette", fest=True),
+ "nachricht_jetzt": a("So, das hätten wir. Bitte sprechen Sie jetzt, und drücken Sie zum Schluss die Raute.", "aufnahme_1", klang="ton", fest=True),
+ "aufnahme_1": a("", "bandsalat", aufnehmen="Nachricht", leer="nachricht_leer", frist=20),
+ "bandsalat": a("", "bandstoerung", klang="bandsalat", fest=True),
+ "bandstoerung": a("Halt, Moment bitte, wir haben eine technische Störung. Das Band hat sich leider im Gerät verheddert. Bitte sprechen Sie Ihre Nachricht erneut auf.", "aufnahme_2", klang="ton", fest=True),
+ "aufnahme_2": a("", "kontrolle", aufnehmen="Nachricht", leer="nachricht_leer", frist=180),
+ "kontrolle": a("Vielen Dank, Ihre Nachricht wurde gespeichert. Zur Kontrolle spielen wir sie Ihnen noch einmal vor.", "wiedergabe", ablegen=True, fest=True),
+ "wiedergabe": a("", "wiedererkannt", abspielen=True, fest=True),
+ "wiedererkannt": m("Haben Sie sich wiedererkannt, drücken Sie die Eins. Klingen Sie sonst anders, drücken Sie die Zwei.", _1="sprache", _2="stimmbruch"),
+ "stimmbruch": a("Das tut uns leid. Bitte lassen Sie Ihre Stimme gelegentlich von einem Fachbetrieb überprüfen. Es muss jetzt mit der Sprache weitergehen.", "sprache"),
+ "nachricht_leer": a("Wir haben leider nichts gehört. Vermutlich war die Kassette falsch herum eingelegt. Es muss jetzt mit der Sprache weitergehen.", "sprache"),
  "angebot": m("Ihr Angebot ist uns wichtig. Ist es nur heute gültig, drücken Sie die Eins. War es bereits gestern nur heute gültig, drücken Sie die Zwei.",
     _1="sprache", _2="sprache"),
  # --- "Spracherkennung": hoert nicht zu, versteht immer das Gegenteil. Hier ist die Null = Nein
@@ -184,15 +219,21 @@ ZEIT = {"z_start": "Beim nächsten Ton ist es",
  **{f"z_m{i}": ("eine Minute" if i == 1 else f"{i} Minuten") for i in range(60)},
  **{f"z_s{s}": f"und {s} Sekunden" for s in range(0, 60, 10)}}
 
+def einschalten(nachrichten, durchwahl):
+    """Nachrichten: Verwandte ernst gemeint, andere nach dem Modem mit Tonbandkassette. Durchwahl: Familienfrage, dann echtes Telefon"""
+    S = STATIONEN; ernst = "nachricht_v" if nachrichten else None
+    S["verwandt_ernst"]["danach"] = ("verbinden_frage" if nachrichten else "verbinden_frage_nur") if durchwahl else "augenblick" if nachrichten else None
+    S["falsch_ende"]["danach"] = S["durchstellen_fehler"]["danach"] = ernst; S["modem_weg"]["danach"] = "nachricht" if nachrichten else "sprache"
+
 def pruefen():
     S, f = STATIONEN, []
-    def ziele(s): return [z for z in [*s.get("tasten", {}).values(), s.get("danach"), s.get("jede"), s.get("schweigen")] if z and z != HIER]
+    def ziele(s): return [z for z in [*s.get("tasten", {}).values(), s.get("danach"), s.get("jede"), s.get("schweigen"), s.get("leer"), s.get("falsch"), s.get("falsch_ende")] if z and z != HIER]
     for n, s in S.items():
         f += [f"{n}: Ziel {z} fehlt" for z in ziele(s) if z not in S]
         f += [f"{n}: Taste {k} unzulaessig" for k in s.get("tasten", {}) if k not in set("0123456789")]
         if sum(k in s for k in ("tasten", "danach", "jede")) != 1: f.append(f"{n}: genau eins von tasten/danach/jede")
     if f: return f
-    da, offen = set(), [START, UNBELEGT, STILLE, ENDE, ZUFALL, *STOERUNGEN, "mitschnitt", *HEKTIK]
+    da, offen = set(), [START, UNBELEGT, STILLE, ENDE, ZUFALL, *STOERUNGEN, "mitschnitt", "durchstellen", "nachricht", "augenblick", "verbinden_frage", "verbinden_frage_nur", *HEKTIK]
     while offen:
         n = offen.pop()
         if n not in da: da.add(n); offen += ziele(S[n])

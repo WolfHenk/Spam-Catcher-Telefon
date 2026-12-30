@@ -13,10 +13,37 @@ def soll(ist, erwartet, was):
     global n; n += 1; assert ist == erwartet, f"{was}: ist {ist}, soll {erwartet}"
 for st, s in S.items():
     for k in "0123456789*#":
-        w = [s["jede"]] if "jede" in s else [] if "danach" in s or s.get("fest") else [s["tasten"].get(k) or {"0": M.START, "*": M.START if st == M.START else "technik"}.get(k, M.UNBELEGT)]
+        w = [s["danach"]] if "aufnehmen" in s and k == "#" else [s["jede"]] if "jede" in s else ["falsch"] if "eingabe" in s else [] if "danach" in s or s.get("fest") or s.get("ernst") and k not in s["tasten"] else [s["tasten"].get(k) or {"0": M.START, "*": M.START if st == M.START else "technik"}.get(k, M.UNBELEGT)]
         soll(P().auf(st).druck(k).spur, w, f"{st} Taste {k}")
-    if "danach" not in s: soll(P().auf(st).still().spur, [s.get("schweigen", M.STILLE)], f"{st} Stille")
+    if "danach" not in s: soll(P().auf(st).still().spur, ["falsch"] if "eingabe" in s else [s.get("schweigen", M.STILLE)], f"{st} Stille")
     elif s["danach"] is None: soll(P().auf(st).still().aus, True, f"{st} legt auf")
+# Nachricht hinterlassen: Haemmern bricht nichts ab, Raute und Zeitablauf beenden die Aufnahme, ohne Ton geht es zu "leer"; aus = alter Weg
+soll(S["modem_weg"]["danach"], "sprache", "Nachrichten aus"); soll(S["verwandt_ernst"]["danach"], None, "Nachrichten aus")
+for st in ("aufnahme_1", "aufnahme_2", "aufnahme_v"):
+    soll(P().auf(st).still().spur, [S[st]["danach"]], f"{st} Zeit"); p = P().auf(st); [p.druck(k, .2) for k in "1230987"]; soll(p.spur, [], f"{st} Haemmern")
+    p = P().auf(st); p.a.gehoert = lambda: False; soll(p.druck("#").spur, [S[st]["leer"]], f"{st} leer")
+M.einschalten(True, ""); soll(M.pruefen(), [], "Menue mit Nachrichten")
+p = P().auf("verwandt_ernst"); [p.druck(k, .2) for k in "123456"]; soll(p.spur, [], "Verwandte werden nicht gequaelt"); soll(p.still().still().still().druck("#").still().aus, True, "Verwandte: Nachricht, dann auflegen"); soll(p.spur, ["augenblick", "nachricht_v", "aufnahme_v", "nachricht_danke_v"], "Weg der Verwandten")
+p = P().auf("modem_weg"); [p.still() for _ in range(9)]; soll(p.spur, ["nachricht", "nachricht_jetzt", "aufnahme_1", "bandsalat", "bandstoerung", "aufnahme_2", "kontrolle", "wiedergabe", "wiedererkannt"], "Weg mit Bandsalat")
+M.einschalten(False, "")
+# Geheime Durchwahl: Weg der Verwandten, Antwort langsam und schnell, waehrend und nach der Ansage; der Code wirkt nur bei der Familienfrage
+def D(code="010203"): p = P(); p.a.code = code; p.a.verbinden = lambda: p.spur.append("VERBINDEN"); return p
+for an in (True, False):
+    M.einschalten(an, "010203"); soll(M.pruefen(), [], "Menue mit Durchwahl"); frage = "verbinden_frage" if an else "verbinden_frage_nur"; ernst = ["nachricht_v"] if an else []
+    for tempo in (.2, 1.5, 9):
+        p = D().auf("verwandt_ernst").still(); [p.druck(k, .3) for k in "9870*#54"]; p.druck("1"); [p.druck(k, tempo) for k in "010203"]
+        soll(p.spur, [frage, "ludwig", "durchstellen"], f"richtige Antwort {an} {tempo}"); [p.druck("5", .2) for _ in range(9)]; soll(p.still().spur[-2:], ["durchstellen", "VERBINDEN"], "verbinden")
+        p.still().still(); soll((p.spur[4:], p.aus), (["durchstellen_fehler", *ernst], not an), "niemand da")
+    p = D().auf("ludwig"); [p.druck(k) for k in "99*010203"]; soll(p.spur, ["durchstellen"], "Stern faengt von vorn an")
+    p = D().auf("ludwig")
+    for _ in range(3): [p.druck(k, .3) for k in "010204"]; p.still()
+    soll((p.spur, p.aus), (["falsch", "ludwig", "falsch", "ludwig", "falsch_ende", *ernst], not an), "drei falsche Antworten")
+    soll(D().auf("ludwig").still().spur, ["falsch"], "keine Antwort"); p = D().auf("ludwig"); [p.druck(k) for k in "0102#"]; soll(p.spur, ["falsch"], "zu kurz")
+    p = D().auf("ludwig"); p.a.geplant = [(p.t, "messung")]; p.a.faellig(p.t); soll(p.spur, [], "Familienfrage ohne Stoerung")
+    soll(D().auf(frage).druck("2").spur, ["nachricht_v" if an else "wiederhoeren"], "lieber nicht"); soll(D().auf(frage).still().spur, ["nachricht_v" if an else "wiederhoeren"], "keine Wahl")
+    for wo in S:
+        if wo != "ludwig": p = D().auf(wo); [p.druck(k, .3) for k in "010203"]; soll("durchstellen" in p.spur[:1] or wo != frage and "durchstellen" in p.spur, False, f"keine Durchwahl in {wo}")
+p = D("").auf("ludwig"); p.druck("#"); soll(p.spur, ["falsch"], "ohne Code nie verbunden"); M.einschalten(False, "")
 # Stern geht den gegangenen Weg zurueck; Warteschleife fuehrt an dieselbe Stelle
 p = P()
 for k in "122***": p.druck(k)
