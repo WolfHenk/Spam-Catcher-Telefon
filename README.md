@@ -34,8 +34,9 @@ Du hast eine Rufnummer, auf der fast nur noch Werbeanrufer anrufen. Die bekommt 
 Spammern. Vielleicht kannst du sie nach zwei oder drei Jahren wieder normal benutzen, wenn sich herumgesprochen hat, dass dort
 nur Unsinn zu hören ist. Versprechen können wir das nicht.
 
-**WARNUNG: Jeder Anruf auf dieser Nummer läuft ins Leere.** Es klingelt nirgends, niemand geht ran, niemand wird
-benachrichtigt. Egal, wer anruft: Er landet im Labyrinth.
+**WARNUNG: Jeder Anruf auf dieser Nummer läuft ins Leere.** Es klingelt nirgends, niemand geht ran, und ab Werk wird auch
+niemand benachrichtigt. Egal, wer anruft: Er landet im Labyrinth. Nachrichten, Durchwahl und Webhook musst du selbst einschalten,
+und auch dann erreicht dich darüber niemand zuverlässig.
 
 - Sag allen, die dich wirklich erreichen sollen, vorher deine neue Nummer.
 - **Niemals** eine Nummer nehmen, unter der dich Ärzte, Pflegedienst, Schule, Kindergarten oder ein Hausnotruf erreichen
@@ -98,8 +99,8 @@ Schließ den Rechner am besten mit einem **Netzwerkkabel** an und nicht über WL
    Steht dort „ANGEMELDET an der FRITZ!Box, das Telefon ist bereit“, ist es fertig. Nach einem Stromausfall startet alles
    von selbst wieder.
 
-Empfehlung: In der FRITZ!Box für dieses Telefon alle abgehenden Gespräche sperren. Es braucht keine (sofern die echte
-Zeitansage nicht verwendet wird, siehe unten).
+Empfehlung: In der FRITZ!Box für dieses Telefon alle abgehenden Gespräche sperren. Es braucht keine, solange du weder die echte
+Zeitansage noch die geheime Durchwahl benutzt (siehe unten). Die Durchwahl ist nur mit erlaubten abgehenden Gesprächen erprobt.
 
 ## Betriebsart 2 einrichten: Gesperrte Nummern ins Labyrinth schicken
 
@@ -156,7 +157,7 @@ Alles steht in `/etc/spam-catcher-telefon/spam-catcher.conf`. Nach jeder Änderu
 | `MITSCHNITT_HINWEIS` | Der Anrufer hört am Anfang, dass aufgezeichnet wird | ja |
 | `MITSCHNITT_ORDNER` | Wohin, auch ein eingebundenes NAS | `/var/lib/spam-catcher-telefon/mitschnitte` |
 | `MESSPROTOKOLL` | Zu jedem Gespräch eine CSV-Datei mit Stationen, Tasten und Zeiten, ohne Ton | nein |
-| `MESSPROTOKOLL_ORDNER` | Wohin, auch ein eingebundenes NAS | `/var/lib/spam-catcher-telefon/messprotokolle` 
+| `MESSPROTOKOLL_ORDNER` | Wohin, auch ein eingebundenes NAS | `/var/lib/spam-catcher-telefon/messprotokolle` |
 | `NACHRICHTEN` | Anrufer können eine echte Nachricht aufsprechen, siehe unten | nein |
 | `NACHRICHTEN_ORDNER` | Wohin, auch ein eingebundenes NAS | `/var/lib/spam-catcher-telefon/nachrichten` |
 | `DURCHWAHL` | Verwandte können sich mit einem echten Telefon verbinden lassen, siehe unten | nein |
@@ -200,7 +201,8 @@ ein Verein und keine Telefongesellschaft.
 
 Echte Verwandte können sich verbinden lassen. Nach Taste 4 und 1 fragt das Telefon, ob sie das möchten. Wer die Eins drückt, muss
 eine Frage beantworten: Wann hat Uropa Ludwig zum ersten Mal Uroma Liesel seine Liebe gestanden? Stimmt das Datum, klingelt ein
-echtes Telefon an deiner FRITZ!Box. Sonst heißt es „Falsch“, und nach drei falschen Antworten ist Schluss.
+echtes Telefon an deiner FRITZ!Box. Sonst heißt es „Falsch“. Nach drei falschen Antworten
+legt das Telefon auf, oder es bietet mit `NACHRICHTEN=ja` eine Nachricht an.
 
 ```
 DURCHWAHL=ja
@@ -208,8 +210,9 @@ DURCHWAHL_CODE=TTMMJJ
 DURCHWAHL_ZIEL=**610
 ```
 
-Das Datum legst du fest und erzählst es der Familie. Die mitgelieferte Zahl 123458 ist nur ein Beispiel, bitte ändern. Das Ziel ist die interne Nummer des Telefons, sie steht in der FRITZ!Box unter
-„Telefonie → Telefoniegeräte“. Nummern nach draußen sind nicht erlaubt, damit niemand auf deine Kosten telefoniert. Für eine
+Das Datum legst du fest und erzählst es der Familie. Die mitgelieferte Zahl 123458 ist nur ein Beispiel, bitte
+ändern. Das Ziel ist die interne Nummer des Telefons, sie steht in der FRITZ!Box unter „Telefonie“, „Telefoniegeräte“.
+Nummern nach draußen sind nicht erlaubt, damit niemand auf deine Kosten telefoniert. Für eine
 andere Frage legst du eine [eigene Ansage](#eigene-ansagen) `ludwig.wav` an, die Antwort darf 6 bis 12 Ziffern haben.
 
 Die FRITZ!Box übernimmt das Gespräch sofort, das Spam-Catcher-Telefon ist dann wieder frei. Nimmt niemand ab, kann es deshalb nicht
@@ -222,7 +225,7 @@ Mit `NACHRICHTEN=ja` wird an zwei Stellen wirklich aufgenommen:
 
 - **Verwandte** (Taste 4) hören nach der ernst gemeinten Ansage, dass sie jetzt eine Nachricht hinterlassen können.
 - **Alle anderen** bekommen das Angebot, nachdem ihr Modem versagt hat. Hier wird erst die Tonbandkassette gewechselt, und bei
-  einem Durchgang bleibt es auch nicht. Dieser Weg ist bisher nur mit nachgebauter FRITZ!Box geprüft.
+  einem Durchgang bleibt es auch nicht.
 
 Aufgenommen wird nur nach der Ansage und dem Signalton, höchstens drei Minuten, bis zur Raute, zum Auflegen oder zu zehn Sekunden
 Stille. Jede Nachricht wird eine MP3-Datei mit Datum, Uhrzeit und Rufnummer im Namen, am Ende steht `_Verwandte` oder `_Nachricht`.
@@ -331,4 +334,4 @@ FRITZ!Box ist eine Marke von FRITZ! (früher AVM). Dieses Projekt steht in keine
 ihre Labyrinth-Nummer verraten. Dann kann ich auch einmal anrufen und meinen Spaß haben. Das geht über ein
 [Issue](https://github.com/WolfHenk/Spam-Catcher-Telefon/issues), dort kann die Nummer allerdings jeder lesen. Natürlich kann der geneigte User seine Nummer auch auf meinem Telefonanschluss hinterlassen: +49 6643 8718</sub>
 
-**Warnhinweis: Dieses System kann erhöhte Spuren von Sarkasmus ind Ironie enthalten. Verwendung auf eigene Gefahr. Es wird nicht für die geistige Unversehrtheit unschuldiger Anrufer oder Callcenter-Mitarbeiter:innen gehaftet.**
+**Warnhinweis: Dieses System kann erhöhte Spuren von Sarkasmus und Ironie enthalten. Verwendung auf eigene Gefahr. Es wird nicht für die geistige Unversehrtheit unschuldiger Anrufer oder Callcenter-Mitarbeiter:innen gehaftet.**
